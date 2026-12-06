@@ -81,3 +81,5 @@ main{min-width:0;width:100%}.post,.composer,.profile-panel,.live-panel{max-width
 .chat-placeholder{margin:auto;padding:30px}.chat-placeholder svg{color:var(--purple);width:30px;height:30px}.chat-placeholder h3{color:var(--text);font:700 15px Manrope}
 .messages-empty{padding:20px;line-height:1.6}
 @media(max-width:620px){.messages-panel{padding:13px}.messages-layout{display:block;min-height:380px}.thread-list{border-right:0;max-height:380px}.thread-list.thread-hidden{display:none}.chat-window{min-height:380px}.chat-window.chat-empty{display:none}.back-chat{display:block}.chat-messages{max-height:330px}}
+
+.post-avatar-photo{object-fit:cover;border:0}.compose-bottom>span small{font-size:11px;color:var(--muted)}
