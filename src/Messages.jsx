@@ -41,7 +41,8 @@ export default function Messages({user,onNotice}){
  async function startChat(person){
   const [member_one,member_two]=[user.id,person.id].sort();
   setBusy(true);
-  const {data,error}=await sb.from('favehub_conversations').upsert({member_one,member_two},{onConflict:'member_one,member_two'}).select().single();
+  let {data,error}=await sb.from('favehub_conversations').select('*').eq('member_one',member_one).eq('member_two',member_two).maybeSingle();
+  if(!data&&!error){const created=await sb.from('favehub_conversations').insert({member_one,member_two}).select().single();data=created.data;error=created.error;if(error?.code==='23505'){const existing=await sb.from('favehub_conversations').select('*').eq('member_one',member_one).eq('member_two',member_two).maybeSingle();data=existing.data;error=existing.error}}
   setBusy(false);
   if(error){onNotice('Could not open conversation: '+error.message);return}
   const thread={...data,person};
