@@ -1,9 +1,20 @@
 {
   "name": "FAVEHUB",
   "short_name": "FAVEHUB",
+  "id": "/",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
+  "orientation": "portrait-primary",
   "background_color": "#f7f6fc",
   "theme_color": "#7654e8",
-  "description": "One app, endless connections."
+  "description": "One app, endless connections.",
+  "icons": [
+    {
+      "src": "/icons/favehub.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
 }
