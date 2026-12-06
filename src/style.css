@@ -2,3 +2,24 @@
 .textbutton{border:0;background:none;color:var(--purple);font:inherit;font-weight:700;text-decoration:underline;padding:2px 4px;cursor:pointer}.modal .textbutton{font-size:12px}
 
 .install{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);background:var(--soft);color:var(--purple);border-radius:10px;padding:9px 11px;font-size:12px;font-weight:700;white-space:nowrap}.install svg{flex:none}@media(max-width:720px){.install{padding:8px}.install span{display:none}}
+
+/* Member profile */
+.profile-panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;overflow:hidden;margin:18px 0;box-shadow:0 8px 28px #34265b08}
+.profile-cover{height:150px;background:linear-gradient(120deg,#7654e8,#b7a5ff 55%,#f0d8ff);position:relative}
+.profile-avatar-wrap{position:absolute;left:24px;bottom:-42px;width:104px;height:104px}
+.profile-avatar{width:104px;height:104px;border-radius:50%;object-fit:cover;border:5px solid var(--panel);background:var(--soft)}
+.profile-placeholder{display:grid;place-items:center;color:var(--purple)}
+.avatar-upload{position:absolute;right:0;bottom:3px;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--purple);color:white;border:3px solid var(--panel);cursor:pointer}
+.avatar-upload input{display:none}
+.profile-heading{padding:52px 24px 18px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line)}
+.profile-heading h2{font:800 21px Manrope;margin:0 0 5px}.profile-heading p{margin:0;color:var(--muted);font-size:12px}
+.profile-account{background:var(--soft);color:var(--purple);padding:7px 10px;border-radius:20px;font-size:10px;font-weight:700}
+.profile-form{padding:22px 24px;display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.profile-form label{display:flex;flex-direction:column;gap:7px;font-size:12px;font-weight:700;color:var(--text)}
+.profile-form label span{display:flex;align-items:center;gap:6px}
+.profile-form input,.profile-form textarea{width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--text);outline-color:var(--purple);font:13px 'DM Sans',sans-serif}
+.profile-form textarea{min-height:90px;resize:vertical}
+.profile-wide,.profile-save{grid-column:1/-1}
+.profile-save{justify-self:start;min-width:145px}
+.profile-panel>h2,.profile-panel>p{margin:20px}
+@media(max-width:600px){.profile-cover{height:120px}.profile-form{grid-template-columns:1fr;padding:18px}.profile-wide,.profile-save{grid-column:auto}.profile-heading{padding-left:18px;padding-right:18px}.profile-heading h2{font-size:18px}.profile-account{font-size:9px}}
