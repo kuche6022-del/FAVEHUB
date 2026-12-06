@@ -7,7 +7,7 @@ export default function LiveKitPanel({mode,onNotice,user}){
  const live=mode==='live';
  async function join(){
   if(!user){onNotice('Please log in before joining a video room.');return}
-  if(!code.trim()){onNotice('Enter a room code so other members can join the same room.');return}
+  if(code.trim().length<3){onNotice('Room codes must contain at least 3 characters.');return}
   const sb=window.__favehubSupabase;if(!sb){onNotice('FAVEHUB is not connected to Supabase.');return}
   setJoining(true);
   const roomName=(live?'favehub-live-':'favehub-call-')+code.trim().toLowerCase().replace(/[^a-z0-9-]/g,'-').slice(0,50);
