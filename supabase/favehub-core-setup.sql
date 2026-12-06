@@ -71,6 +71,11 @@ drop trigger if exists favehub_auth_profile_sync on auth.users;
 create trigger favehub_auth_profile_sync after insert or update of raw_user_meta_data on auth.users
 for each row execute function public.favehub_sync_profile();
 
+-- Backfill existing accounts without changing their Auth records.
+insert into public.favehub_profiles(id,display_name,updated_at)
+select id,coalesce(nullif(raw_user_meta_data->>'display_name',''),split_part(coalesce(email,''),'@',1)),now()
+from auth.users on conflict(id) do nothing;
+
 alter table public.favehub_profiles enable row level security;
 alter table public.favehub_posts enable row level security;
 alter table public.favehub_post_likes enable row level security;
