@@ -159,11 +159,11 @@ grant execute on function public.favehub_delete_expired_stories() to service_rol
 revoke all on function public.favehub_notify_activity() from public,anon,authenticated;
 
 -- Realtime delivery for in-app notifications.
-do $ begin
+do 'begin
   alter publication supabase_realtime add table public.favehub_notifications;
 exception when duplicate_object then null;
 when undefined_object then null;
-end $;
+end';
 
 -- Explicit least-privilege Data API grants for the new social tables.
 revoke all privileges on table public.favehub_follows, public.favehub_notifications, public.favehub_stories, public.favehub_post_reports, public.favehub_blocks, public.favehub_live_rooms from public, anon, authenticated;
