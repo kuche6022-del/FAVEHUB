@@ -2,6 +2,8 @@
 -- Run AFTER favehub-core-setup.sql and favehub-profile-setup.sql.
 alter table public.favehub_posts add column if not exists media_url text;
 alter table public.favehub_posts add column if not exists media_type text check (media_type is null or media_type in ('image','video'));
+alter table public.favehub_posts drop constraint if exists favehub_posts_content_check;
+alter table public.favehub_posts add constraint favehub_posts_content_check check (char_length(trim(content)) between 1 and 5000 or (media_url is not null and char_length(trim(content))=0));
 
 create table if not exists public.favehub_follows(
  follower_id uuid not null references auth.users(id) on delete cascade,
@@ -107,16 +109,15 @@ create or replace function public.favehub_notify_activity()
 returns trigger language plpgsql security definer set search_path=public as $$
 declare recipient uuid; target_post uuid; actor uuid;
 begin
- actor:=new.user_id;
  if tg_table_name='favehub_follows' then
-  recipient:=new.following_id;
+  actor:=new.follower_id; recipient:=new.following_id;
   if recipient<>actor then insert into public.favehub_notifications(user_id,actor_id,kind) values(recipient,actor,'follow'); end if;
  elsif tg_table_name='favehub_post_likes' then
-  target_post:=new.post_id;
+  actor:=new.user_id; target_post:=new.post_id;
   select user_id into recipient from public.favehub_posts where id=target_post;
   if recipient is not null and recipient<>actor then insert into public.favehub_notifications(user_id,actor_id,kind,post_id) values(recipient,actor,'like',target_post); end if;
  elsif tg_table_name='favehub_comments' then
-  target_post:=new.post_id;
+  actor:=new.user_id; target_post:=new.post_id;
   select user_id into recipient from public.favehub_posts where id=target_post;
   if recipient is not null and recipient<>actor then insert into public.favehub_notifications(user_id,actor_id,kind,post_id) values(recipient,actor,'comment',target_post); end if;
  end if;
