@@ -135,7 +135,8 @@ when undefined_object then null;
 end $$;
 
 
--- Explicit Data API grants. New public tables are not automatically exposed on newer projects.
+-- Explicit least-privilege Data API grants. New public tables are not automatically exposed on newer projects.
+revoke all privileges on table public.favehub_profiles, public.favehub_posts, public.favehub_post_likes, public.favehub_comments, public.favehub_conversations, public.favehub_messages from public, anon, authenticated;
 grant select on public.favehub_profiles, public.favehub_posts, public.favehub_post_likes, public.favehub_comments to anon, authenticated;
 grant update on public.favehub_profiles to authenticated;
 grant insert, update, delete on public.favehub_posts to authenticated;
