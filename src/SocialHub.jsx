@@ -23,7 +23,7 @@ export default function SocialHub({user,mode='Home',onNotice=()=>{}}){
  const [stories,setStories]=useState([]);
  const [storyDraft,setStoryDraft]=useState('');
  const [storyFile,setStoryFile]=useState(null);
- const [following,setFollowing]=useState([]);
+ const [following,setFollowing]=useState([]);\n const [blocked,setBlocked]=useState([]);
  const [showPeople,setShowPeople]=useState(false);
 
  async function load(){
@@ -31,11 +31,11 @@ export default function SocialHub({user,mode='Home',onNotice=()=>{}}){
   const {data,error}=await sb.from('favehub_posts').select('id,user_id,content,media_url,media_type,created_at').order('created_at',{ascending:false}).limit(80);
   if(error){onNotice('Could not load feed: '+error.message);return}
   const rows=data||[],ids=rows.map(x=>x.id),authors=[...new Set(rows.map(x=>x.user_id))];
-  const [pr,lr,cr,fr,sr]=await Promise.all([
-   authors.length?sb.from('favehub_profiles').select('id,username,display_name,avatar_url,bio').in('id',authors):Promise.resolve({data:[]}),
+  const [pr,lr,cr,fr,br,sr]=await Promise.all([
+   sb.from('favehub_profiles').select('id,username,display_name,avatar_url,bio').limit(150),
    ids.length?sb.from('favehub_post_likes').select('post_id,user_id').in('post_id',ids):Promise.resolve({data:[]}),
    ids.length?sb.from('favehub_comments').select('id,post_id,user_id,content,created_at').in('post_id',ids).order('created_at',{ascending:true}):Promise.resolve({data:[]}),
-   user?sb.from('favehub_follows').select('following_id').eq('follower_id',user.id):Promise.resolve({data:[]}),
+   user?sb.from('favehub_follows').select('following_id').eq('follower_id',user.id):Promise.resolve({data:[]}),\n   user?sb.from('favehub_blocks').select('blocked_id').eq('blocker_id',user.id):Promise.resolve({data:[]}),
    sb.from('favehub_stories').select('id,user_id,content,media_url,created_at,expires_at').gt('expires_at',new Date().toISOString()).order('created_at',{ascending:false}).limit(40)
   ]);
   const pm=Object.fromEntries((pr.data||[]).map(p=>[p.id,p]));
@@ -43,7 +43,7 @@ export default function SocialHub({user,mode='Home',onNotice=()=>{}}){
   setPosts(rows.map(p=>({...p,author:pm[p.user_id]||{display_name:'FAVEHUB member',username:'member'},likes:(lr.data||[]).filter(l=>l.post_id===p.id).length,commentCount:(cr.data||[]).filter(c=>c.post_id===p.id).length})));
   setLikes(user?(lr.data||[]).filter(l=>l.user_id===user.id).map(l=>l.post_id):[]);
   setComments(Object.fromEntries(rows.map(p=>[p.id,(cr.data||[]).filter(c=>c.post_id===p.id)])));
-  setFollowing((fr.data||[]).map(x=>x.following_id));
+  setFollowing((fr.data||[]).map(x=>x.following_id));\n  setBlocked((br.data||[]).map(x=>x.blocked_id));
   setStories(sr.data||[]);
  }
  async function loadNotifications(){
@@ -136,7 +136,7 @@ export default function SocialHub({user,mode='Home',onNotice=()=>{}}){
   const {error}=await sb.from('favehub_notifications').update({is_read:true}).eq('user_id',user.id).eq('is_read',false);
   if(!error)setNotifications(old=>old.map(n=>({...n,is_read:true})));
  }
- const filtered=useMemo(()=>posts.filter(p=>(view==='Reels'?p.media_type==='video':view==='Stories'?false:true)&&((p.content||'').toLowerCase().includes(query.toLowerCase())||(p.author?.username||'').toLowerCase().includes(query.toLowerCase())||(p.author?.display_name||'').toLowerCase().includes(query.toLowerCase()))),[posts,view,query]);
+ const filtered=useMemo(()=>posts.filter(p=>(view==='Reels'?p.media_type==='video':view==='Stories'?false:true)&&((p.content||'').toLowerCase().includes(query.toLowerCase())||(p.author?.username||'').toLowerCase().includes(query.toLowerCase())||(p.author?.display_name||'').toLowerCase().includes(query.toLowerCase()))&&!blocked.includes(p.user_id)),[posts,view,query,blocked]);
  const people=profiles.filter(p=>p.id!==user?.id&&((p.username||'').toLowerCase().includes(query.toLowerCase())||(p.display_name||'').toLowerCase().includes(query.toLowerCase())));
  return <section className="socialhub">
   <div className="social-tabs">{['Home','Explore','Reels','Stories'].map(v=><button key={v} className={view===v?'selected':''} onClick={()=>setView(v)}>{v}</button>)}<button className="notification-toggle" onClick={()=>{setShowNotifications(!showNotifications);if(!showNotifications)markRead()}}><Bell size={16}/> Notifications {notifications.some(n=>!n.is_read)&&<i>{notifications.filter(n=>!n.is_read).length}</i>}</button></div>
