@@ -106,7 +106,7 @@ drop policy if exists "FAVEHUB live room owner delete" on public.favehub_live_ro
 create policy "FAVEHUB live room owner delete" on public.favehub_live_rooms for delete to authenticated using(owner_id=auth.uid());
 
 create or replace function public.favehub_notify_activity()
-returns trigger language plpgsql security definer set search_path='' as $
+returns trigger language plpgsql security definer set search_path='' as $notify$
 declare recipient uuid; target_post uuid; actor uuid;
 begin
  if tg_table_name='favehub_follows' then
@@ -122,7 +122,7 @@ begin
   if recipient is not null and recipient<>actor then insert into public.favehub_notifications(user_id,actor_id,kind,post_id) values(recipient,actor,'comment',target_post); end if;
  end if;
  return new;
-end; $$;
+end; $notify$;
 
 drop trigger if exists favehub_follow_notification on public.favehub_follows;
 create trigger favehub_follow_notification after insert on public.favehub_follows for each row execute function public.favehub_notify_activity();
@@ -145,13 +145,13 @@ create policy "FAVEHUB media owner delete" on storage.objects for delete to auth
 
 -- Remove expired story rows safely; can be scheduled with Supabase Cron if enabled.
 create or replace function public.favehub_delete_expired_stories()
-returns integer language plpgsql security definer set search_path=public as $$
+returns integer language plpgsql security definer set search_path='' as $cleanup$
 declare removed integer;
 begin
  delete from public.favehub_stories where expires_at<=now();
  get diagnostics removed=row_count;
  return removed;
-end; $$;
+end; $cleanup$;
 revoke all on function public.favehub_delete_expired_stories() from public,anon,authenticated;
 grant execute on function public.favehub_delete_expired_stories() to service_role;
 
