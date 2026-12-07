@@ -59,7 +59,8 @@ export default function SocialHub({user,mode='Home',onNotice=()=>{},search=''}){
   setNotifications((data||[]).map(n=>({...n,actor:pm[n.actor_id]||{display_name:'A member'}})));
  }
  useEffect(()=>{load();loadNotifications()},[user?.id]);
- useEffect(()=>{setView(mode==='Explore'?'Explore':'Home')},[mode]);\n useEffect(()=>{setQuery(search||'')},[search]);
+ useEffect(()=>{setView(mode==='Explore'?'Explore':'Home')},[mode]);
+ useEffect(()=>{setQuery(search||'')},[search]);
 
  async function uploadAsset(asset,folder){
   if(!asset||!user)return null;
