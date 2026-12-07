@@ -1,7 +1,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { AccessToken } from "npm:livekit-server-sdk";
 
-const allowedOrigin = Deno.env.get("FAVEHUB_ALLOWED_ORIGIN") || "";
+const allowedOrigin = Deno.env.get("FAVEHUB_ALLOWED_ORIGIN") || "https://favehub.onrender.com";
 const cors = (origin: string | null) => ({
   "Access-Control-Allow-Origin": allowedOrigin && origin === allowedOrigin ? allowedOrigin : (allowedOrigin ? "null" : (origin || "*")),
   "Vary": "Origin",
