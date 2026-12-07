@@ -54,6 +54,11 @@ create table if not exists public.favehub_blocks(
  check(blocker_id<>blocked_id)
 );
 
+create table if not exists public.favehub_moderators(
+ user_id uuid primary key references auth.users(id) on delete cascade,
+ added_at timestamptz not null default now()
+);
+
 create table if not exists public.favehub_live_rooms(
  room_name text primary key check(room_name ~ '^[a-z0-9-]{3,60}$'),
  owner_id uuid not null references auth.users(id) on delete cascade,
@@ -65,7 +70,20 @@ alter table public.favehub_notifications enable row level security;
 alter table public.favehub_stories enable row level security;
 alter table public.favehub_post_reports enable row level security;
 alter table public.favehub_blocks enable row level security;
+alter table public.favehub_moderators enable row level security;
 alter table public.favehub_live_rooms enable row level security;
+drop policy if exists "FAVEHUB moderators own read" on public.favehub_moderators;
+create policy "FAVEHUB moderators own read" on public.favehub_moderators for select to authenticated using(user_id=auth.uid());
+drop policy if exists "FAVEHUB moderators read reports" on public.favehub_post_reports;
+create policy "FAVEHUB moderators read reports" on public.favehub_post_reports for select to authenticated using(
+ exists(select 1 from public.favehub_moderators m where m.user_id=auth.uid())
+);
+drop policy if exists "FAVEHUB moderators update report status" on public.favehub_post_reports;
+create policy "FAVEHUB moderators update report status" on public.favehub_post_reports for update to authenticated using(
+ exists(select 1 from public.favehub_moderators m where m.user_id=auth.uid())
+) with check(
+ exists(select 1 from public.favehub_moderators m where m.user_id=auth.uid())
+);
 
 drop policy if exists "FAVEHUB follows public read" on public.favehub_follows;
 create policy "FAVEHUB follows public read" on public.favehub_follows for select using(true);
@@ -166,12 +184,14 @@ when undefined_object then null;
 end $;
 
 -- Explicit least-privilege Data API grants for the new social tables.
-revoke all privileges on table public.favehub_follows, public.favehub_notifications, public.favehub_stories, public.favehub_post_reports, public.favehub_blocks, public.favehub_live_rooms from public, anon, authenticated;
+revoke all privileges on table public.favehub_follows, public.favehub_notifications, public.favehub_stories, public.favehub_post_reports, public.favehub_blocks, public.favehub_live_rooms, public.favehub_moderators from public, anon, authenticated;
 grant select on public.favehub_follows, public.favehub_stories to anon, authenticated;
 grant insert, delete on public.favehub_follows to authenticated;
 grant insert, delete on public.favehub_stories to authenticated;
 grant select on public.favehub_notifications to authenticated;
 grant update(is_read) on public.favehub_notifications to authenticated;
 grant select, insert on public.favehub_post_reports to authenticated;
+grant update(status) on public.favehub_post_reports to authenticated;
+grant select on public.favehub_moderators to authenticated;
 grant select, insert, delete on public.favehub_blocks to authenticated;
 grant select, insert, delete on public.favehub_live_rooms to authenticated;
