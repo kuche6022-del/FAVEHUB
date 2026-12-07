@@ -1,5 +1,5 @@
 import React,{useEffect,useMemo,useState} from 'react';
-import {Image,Video,Heart,MessageCircle,Share2,Send,Users,Bell,Plus,Trash2,Flag,UserPlus,UserCheck,Play,Clock,Search,X} from 'lucide-react';
+import {Image,Video,Heart,MessageCircle,Share2,Send,Users,Bell,Plus,Trash2,Flag,UserPlus,UserCheck,Play,Clock,Search,X,Ban} from 'lucide-react';
 
 const client=()=>window.__favehubSupabase;
 const initials=(s='F')=>s.trim().slice(0,1).toUpperCase()||'F';
@@ -124,7 +124,7 @@ export default function SocialHub({user,mode='Home',onNotice=()=>{}}){
   const {error}=await sb.from('favehub_posts').delete().eq('id',p.id).eq('user_id',user.id);
   if(error)onNotice(error.message);else{setPosts(old=>old.filter(x=>x.id!==p.id));onNotice('Post deleted.')}
  }
- async function reportPost(p){
+ async function blockMember(id){\n  if(!user){onNotice('Sign in to block members.');return}\n  if(!confirm('Block this member? Their posts will be hidden from your feed.'))return;\n  const {error}=await sb.from('favehub_blocks').insert({blocker_id:user.id,blocked_id:id});\n  if(error){onNotice(error.message);return}\n  setBlocked(old=>[...old,id]);onNotice('Member blocked.');\n }\n async function reportPost(p){
   if(!user){onNotice('Sign in to report a post.');return}
   const reason=prompt('Why are you reporting this post?');
   if(!reason?.trim())return;
@@ -146,7 +146,7 @@ export default function SocialHub({user,mode='Home',onNotice=()=>{}}){
   {view!=='Stories'&&<>{view==='Home'&&<div className="social-panel composer-v2"><textarea value={draft} maxLength={5000} onChange={e=>setDraft(e.target.value)} placeholder="What's happening in your world?"/><div className="composer-tools"><label className="upload-label"><Image size={16}/> Photo/video<input type="file" accept="image/*,video/mp4,video/webm" onChange={e=>setFile(e.target.files?.[0]||null)}/></label>{file&&<small>{file.name}</small>}<button className="primary" disabled={busy} onClick={publish}>{busy?'Publishing…':'Share post'}</button></div></div>}
    {(view==='Explore'||showPeople)&&<div className="social-panel"><h3>Discover members</h3>{people.map(p=><div className="member-row" key={p.id}><span className="mini-avatar">{initials(p.display_name||p.username)}</span><div><b>{p.display_name||'FAVEHUB member'}</b><small>@{p.username||'member'}</small></div><button onClick={()=>follow(p.id)}>{following.includes(p.id)?<><UserCheck size={15}/> Following</>:<><UserPlus size={15}/> Follow</>}</button></div>)}</div>}
    <div className={view==='Reels'?'reels-grid':'social-feed'}>{filtered.map(p=><article className={view==='Reels'?'social-post reel-card':'social-post'} key={p.id}>
-    <div className="social-post-head"><span className="mini-avatar">{initials(p.author?.display_name||p.author?.username)}</span><div><b>{p.author?.display_name||'FAVEHUB member'}</b><small>@{p.author?.username||'member'} · {stamp(p.created_at)}</small></div><button className="more-post" onClick={()=>p.user_id===user?.id?deletePost(p):reportPost(p)} title={p.user_id===user?.id?'Delete post':'Report post'}>{p.user_id===user?.id?<Trash2 size={16}/>:<Flag size={16}/>}</button></div>
+    <div className="social-post-head"><span className="mini-avatar">{initials(p.author?.display_name||p.author?.username)}</span><div><b>{p.author?.display_name||'FAVEHUB member'}</b><small>@{p.author?.username||'member'} · {stamp(p.created_at)}</small></div><div className="post-tools">{p.user_id===user?.id?<button className="more-post" onClick={()=>deletePost(p)} title="Delete post"><Trash2 size={16}/></button>:<><button className="more-post" onClick={()=>reportPost(p)} title="Report post"><Flag size={16}/></button><button className="more-post" onClick={()=>blockMember(p.user_id)} title="Block member"><Ban size={16}/></button></>}</div></div>
     {p.content&&p.content.trim()!==' '&&<p className="social-post-text">{p.content}</p>}
     {p.media_url&&(p.media_type==='video'?<video className="post-media" src={p.media_url} controls playsInline preload="metadata"/>:<img className="post-media" src={p.media_url} alt="Post media" loading="lazy"/>)}
     <div className="social-post-meta"><span>{p.likes} likes</span><span>{p.commentCount} comments</span></div>
