@@ -21,8 +21,10 @@ export default function Profile({user,onNotice}) {
   setAvatar(data.publicUrl);setBusy(false);onNotice('Profile photo uploaded. Save your profile to finish.');
  }
  async function save(){
+  const cleanUsername=username.trim().replace(/^@/,'').toLowerCase();
+  if(!/^[a-z0-9_]{3,20}$/.test(cleanUsername)){onNotice('Username must be 3–20 characters and use only letters, numbers, or underscores.');return}
   setBusy(true);
-  const{error}=await window.__favehubSupabase.auth.updateUser({data:{app:'favehub',display_name:name.trim(),username:username.trim().replace(/^@/,''),bio:bio.trim(),location:location.trim(),website:website.trim(),avatar_url:avatar}});
+  const{error}=await window.__favehubSupabase.auth.updateUser({data:{app:'favehub',display_name:name.trim(),username:cleanUsername,bio:bio.trim(),location:location.trim(),website:website.trim(),avatar_url:avatar}});
   setBusy(false);onNotice(error?'Could not save profile: '+error.message:'Your profile has been saved.');
  }
  if(!user)return <section className="profile-panel"><h2>Sign in to create your profile</h2><p>Your profile photo and personal details are saved to your FAVEHUB account.</p></section>;
