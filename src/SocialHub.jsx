@@ -5,7 +5,7 @@ const client=()=>window.__favehubSupabase;
 const initials=(s='F')=>s.trim().slice(0,1).toUpperCase()||'F';
 const stamp=(s)=>new Date(s).toLocaleString();
 
-export default function SocialHub({user,mode='Home',onNotice=()=>{}}){
+export default function SocialHub({user,mode='Home',onNotice=()=>{},search=''}){
  const sb=client();
  const [view,setView]=useState(mode==='Explore'?'Explore':'Home');
  const [posts,setPosts]=useState([]);
@@ -60,6 +60,7 @@ export default function SocialHub({user,mode='Home',onNotice=()=>{}}){
  }
  useEffect(()=>{load();loadNotifications()},[user?.id]);
  useEffect(()=>{setView(mode==='Explore'?'Explore':'Home')},[mode]);
+ useEffect(()=>{setQuery(search||'')},[search]);
 
  async function uploadAsset(asset,folder){
   if(!asset||!user)return null;

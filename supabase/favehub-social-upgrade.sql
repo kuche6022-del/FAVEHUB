@@ -106,7 +106,7 @@ drop policy if exists "FAVEHUB live room owner delete" on public.favehub_live_ro
 create policy "FAVEHUB live room owner delete" on public.favehub_live_rooms for delete to authenticated using(owner_id=auth.uid());
 
 create or replace function public.favehub_notify_activity()
-returns trigger language plpgsql security definer set search_path=public as $$
+returns trigger language plpgsql security definer set search_path='' as $
 declare recipient uuid; target_post uuid; actor uuid;
 begin
  if tg_table_name='favehub_follows' then
@@ -154,3 +154,15 @@ begin
 end; $$;
 revoke all on function public.favehub_delete_expired_stories() from public,anon,authenticated;
 grant execute on function public.favehub_delete_expired_stories() to service_role;
+
+-- Trigger-only function: prevent direct invocation by API roles.
+revoke all on function public.favehub_notify_activity() from public,anon,authenticated;
+
+-- Explicit Data API grants for new social tables.
+grant select on public.favehub_follows, public.favehub_stories to anon, authenticated;
+grant insert, delete on public.favehub_follows to authenticated;
+grant insert, delete on public.favehub_stories to authenticated;
+grant select, update on public.favehub_notifications to authenticated;
+grant select, insert on public.favehub_post_reports to authenticated;
+grant select, insert, delete on public.favehub_blocks to authenticated;
+grant select, insert, delete on public.favehub_live_rooms to authenticated;

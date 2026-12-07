@@ -49,12 +49,15 @@ create table if not exists public.favehub_messages (
 create index if not exists favehub_messages_conversation_idx on public.favehub_messages(conversation_id,created_at);
 
 create or replace function public.favehub_sync_profile()
-returns trigger language plpgsql security definer set search_path=public as $$
+returns trigger language plpgsql security definer set search_path='' as $
 begin
+  -- Only create FAVEHUB profiles for users who explicitly use FAVEHUB.
+  -- The Supabase project is shared with Soteria Survey and other apps.
+  if coalesce(new.raw_user_meta_data->>'app','') <> 'favehub' then return new; end if;
   insert into public.favehub_profiles(id,username,display_name,bio,location,website,avatar_url,updated_at)
   values (
     new.id,
-    nullif(regexp_replace(coalesce(new.raw_user_meta_data->>'username',''), '^@', ''), ''),
+    nullif(pg_catalog.regexp_replace(coalesce(new.raw_user_meta_data->>'username',''), '^@', ''), ''),
     coalesce(nullif(new.raw_user_meta_data->>'display_name',''), split_part(coalesce(new.email,''),'@',1)),
     new.raw_user_meta_data->>'bio',
     new.raw_user_meta_data->>'location',
@@ -70,11 +73,10 @@ end; $$;
 drop trigger if exists favehub_auth_profile_sync on auth.users;
 create trigger favehub_auth_profile_sync after insert or update of raw_user_meta_data on auth.users
 for each row execute function public.favehub_sync_profile();
+revoke all on function public.favehub_sync_profile() from public, anon, authenticated;
 
--- Backfill existing accounts without changing their Auth records.
-insert into public.favehub_profiles(id,display_name,updated_at)
-select id,coalesce(nullif(raw_user_meta_data->>'display_name',''),split_part(coalesce(email,''),'@',1)),now()
-from auth.users on conflict(id) do nothing;
+-- Do not backfill all Auth users: this project is shared with Soteria Survey.
+-- Existing FAVEHUB members are added when they next sign in to FAVEHUB.
 
 alter table public.favehub_profiles enable row level security;
 alter table public.favehub_posts enable row level security;
@@ -131,3 +133,13 @@ do $$ begin
 exception when duplicate_object then null;
 when undefined_object then null;
 end $$;
+
+
+-- Explicit Data API grants. New public tables are not automatically exposed on newer projects.
+grant select on public.favehub_profiles, public.favehub_posts, public.favehub_post_likes, public.favehub_comments to anon, authenticated;
+grant update on public.favehub_profiles to authenticated;
+grant insert, update, delete on public.favehub_posts to authenticated;
+grant insert, delete on public.favehub_post_likes to authenticated;
+grant insert, delete on public.favehub_comments to authenticated;
+grant select, insert on public.favehub_conversations to authenticated;
+grant select, insert on public.favehub_messages to authenticated;
