@@ -154,3 +154,15 @@ begin
 end; $$;
 revoke all on function public.favehub_delete_expired_stories() from public,anon,authenticated;
 grant execute on function public.favehub_delete_expired_stories() to service_role;
+
+-- Trigger-only function: prevent direct invocation by API roles.
+revoke all on function public.favehub_notify_activity() from public,anon,authenticated;
+
+-- Explicit Data API grants for new social tables.
+grant select on public.favehub_follows, public.favehub_stories to anon, authenticated;
+grant insert, delete on public.favehub_follows to authenticated;
+grant insert, delete on public.favehub_stories to authenticated;
+grant select, update on public.favehub_notifications to authenticated;
+grant select, insert on public.favehub_post_reports to authenticated;
+grant select, insert, delete on public.favehub_blocks to authenticated;
+grant select, insert, delete on public.favehub_live_rooms to authenticated;
