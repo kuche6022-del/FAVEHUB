@@ -1,53 +1,52 @@
 # FAVEHUB setup and deployment
 
-FAVEHUB uses the Supabase project already configured in Render. **Do not run or replace `supabase/schema.sql` on the Soteria Survey project.** The FAVEHUB scripts below create only `favehub_*` tables and the dedicated `favehub-media` storage bucket.
+FAVEHUB uses the Supabase project already configured in Render. **Do not run or replace `supabase/schema.sql` on the Soteria Survey project.** These scripts use only FAVEHUB-prefixed tables and the dedicated `favehub-media` bucket.
 
-## 1. Database setup (required once)
+## One-time database setup
+In Supabase SQL Editor, run these scripts in order:
+1. `supabase/favehub-core-setup.sql`
+2. `supabase/favehub-profile-setup.sql`
+3. `supabase/favehub-social-upgrade.sql`
 
-1. Open the existing Supabase project dashboard.
-2. Open **SQL Editor → New query**.
-3. Open [favehub-core-setup.sql](./favehub-core-setup.sql) in this repository, copy the entire file, paste it into SQL Editor and press **Run**.
-4. If you have not already run the profile photo setup, run [favehub-profile-setup.sql](./favehub-profile-setup.sql) too. It creates the dedicated profile-image bucket and policies.
+The third script adds media posts, follows, stories (24-hour expiry), notifications, reports, blocks and live-room ownership. It does not alter Soteria tables or Auth users. Storage policies limit uploads/deletes to each signed-in user's own folder. Public media URLs mean media is viewable by anyone with access to the public feed; do not upload private material.
 
-The core script creates FAVEHUB-only profiles, posts, likes, comments, conversations and private messages, with row-level security. It does not modify Soteria Survey tables. Existing Auth users are safely added to the FAVEHUB profile directory.
-
-## 2. Render settings
-
-Use the GitHub repository `kuche6022-del/FAVEHUB`, branch `main`, Static Site:
-- Build command: `npm install && npm run build`
+## Render
+Repository: `kuche6022-del/FAVEHUB`, branch: `main`, Static Site.
+- Build: `npm install && npm run build`
 - Publish directory: `dist`
-- Root directory: leave blank
+- Environment: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` only
 
-Set these environment variables in Render:
-- `VITE_SUPABASE_URL` = your existing Supabase project URL
-- `VITE_SUPABASE_ANON_KEY` = your Supabase publishable/anon key
+Never put a Supabase service-role key or LiveKit API secret in any `VITE_*` variable.
 
-Never put a Supabase service-role key or LiveKit API secret in a Vite environment variable.
-
-## 3. Video calls and live streaming
-
-The video screens require a LiveKit project:
-1. Create a LiveKit project and copy its WebSocket URL, API key and API secret.
-2. Keep the API secret private.
-3. Set the three secrets in Supabase Edge Functions:
+## LiveKit
+Set Supabase Edge Function secrets (never in the browser):
 ```sh
 supabase secrets set LIVEKIT_URL="wss://YOUR-LIVEKIT-HOST" LIVEKIT_API_KEY="YOUR_API_KEY" LIVEKIT_API_SECRET="YOUR_API_SECRET"
 ```
-4. Deploy the token function:
+Optionally set `FAVEHUB_ALLOWED_ORIGIN` to the exact production origin, e.g. `https://favehub.onrender.com`, to restrict token requests by browser origin. Then deploy:
 ```sh
 supabase functions deploy favehub-livekit-token
 ```
-5. Redeploy the latest `main` branch on Render.
+Host permissions are now tied to the owner of a room. Run the social upgrade SQL before deploying this token function. The room owner creates the room as host; other members can join as callers/viewers but cannot take over host publishing rights.
 
-Calls and streams must be tested with two separate signed-in accounts/devices. The room code is shared by participants; camera and microphone permissions must be granted over HTTPS.
+## Features added in this upgrade
+- Photo/video posts with per-user storage folders and size/type checks
+- Comments and likes with notification creation
+- Member discovery and follow/unfollow
+- 24-hour stories
+- Reels feed based on video posts
+- Notification centre
+- Post reporting queue and owner delete action
+- Live room host ownership check
+- Mobile-friendly feature controls
 
-## 4. What is connected
+## Before public launch
+This code does not replace a professional safety/security review. Configure email confirmation and Auth redirect URLs; add a moderation operator workflow to review reports; set a retention policy for reports; test RLS using at least two accounts; configure Supabase backups; test video upload bandwidth/storage costs; verify LiveKit on two devices; publish privacy policy, terms and community guidelines; and test account deletion/data export. The public media bucket intentionally makes uploaded media public. Story rows expire from the UI after 24 hours; schedule `select public.favehub_delete_expired_stories();` with Supabase Cron for database cleanup.
 
-- Supabase email sign-up, sign-in and password reset
-- FAVEHUB profile details and profile picture uploads
-- Text posts, member profile names and persistent likes
-- Private member-to-member messages with realtime updates
-- Dark/light theme and installable PWA shell
-- LiveKit call and broadcast screens (require the LiveKit setup above)
-
-Photo/video attachments on posts, public Reels, notifications, comments UI, stream discovery and incoming call invitations are not included in this release; they should not be presented as working features until implemented and tested.
+## Local development
+```sh
+npm install
+cp .env.example .env
+npm run dev
+npm run build
+```

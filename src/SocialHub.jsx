@@ -1,0 +1,169 @@
+import React,{useEffect,useMemo,useState} from 'react';
+import {Image,Video,Heart,MessageCircle,Share2,Send,Users,Bell,Plus,Trash2,Flag,UserPlus,UserCheck,Play,Clock,Search,X,Ban} from 'lucide-react';
+
+const client=()=>window.__favehubSupabase;
+const initials=(s='F')=>s.trim().slice(0,1).toUpperCase()||'F';
+const stamp=(s)=>new Date(s).toLocaleString();
+
+export default function SocialHub({user,mode='Home',onNotice=()=>{}}){
+ const sb=client();
+ const [view,setView]=useState(mode==='Explore'?'Explore':'Home');
+ const [posts,setPosts]=useState([]);
+ const [profiles,setProfiles]=useState([]);
+ const [likes,setLikes]=useState([]);
+ const [comments,setComments]=useState({});
+ const [commentDraft,setCommentDraft]=useState({});
+ const [expanded,setExpanded]=useState({});
+ const [draft,setDraft]=useState('');
+ const [file,setFile]=useState(null);
+ const [busy,setBusy]=useState(false);
+ const [query,setQuery]=useState('');
+ const [notifications,setNotifications]=useState([]);
+ const [showNotifications,setShowNotifications]=useState(false);
+ const [stories,setStories]=useState([]);
+ const [storyDraft,setStoryDraft]=useState('');
+ const [storyFile,setStoryFile]=useState(null);
+ const [following,setFollowing]=useState([]);
+ const [blocked,setBlocked]=useState([]);
+ const [showPeople,setShowPeople]=useState(false);
+
+ async function load(){
+  if(!sb)return;
+  const {data,error}=await sb.from('favehub_posts').select('id,user_id,content,media_url,media_type,created_at').order('created_at',{ascending:false}).limit(80);
+  if(error){onNotice('Could not load feed: '+error.message);return}
+  const rows=data||[],ids=rows.map(x=>x.id),authors=[...new Set(rows.map(x=>x.user_id))];
+  const [pr,lr,cr,fr,br,sr]=await Promise.all([
+   sb.from('favehub_profiles').select('id,username,display_name,avatar_url,bio').limit(150),
+   ids.length?sb.from('favehub_post_likes').select('post_id,user_id').in('post_id',ids):Promise.resolve({data:[]}),
+   ids.length?sb.from('favehub_comments').select('id,post_id,user_id,content,created_at').in('post_id',ids).order('created_at',{ascending:true}):Promise.resolve({data:[]}),
+   user?sb.from('favehub_follows').select('following_id').eq('follower_id',user.id):Promise.resolve({data:[]}),
+   user?sb.from('favehub_blocks').select('blocked_id').eq('blocker_id',user.id):Promise.resolve({data:[]}),
+   sb.from('favehub_stories').select('id,user_id,content,media_url,created_at,expires_at').gt('expires_at',new Date().toISOString()).order('created_at',{ascending:false}).limit(40)
+  ]);
+  const pm=Object.fromEntries((pr.data||[]).map(p=>[p.id,p]));
+  setProfiles(Object.values(pm));
+  setPosts(rows.map(p=>({...p,author:pm[p.user_id]||{display_name:'FAVEHUB member',username:'member'},likes:(lr.data||[]).filter(l=>l.post_id===p.id).length,commentCount:(cr.data||[]).filter(c=>c.post_id===p.id).length})));
+  setLikes(user?(lr.data||[]).filter(l=>l.user_id===user.id).map(l=>l.post_id):[]);
+  setComments(Object.fromEntries(rows.map(p=>[p.id,(cr.data||[]).filter(c=>c.post_id===p.id)])));
+  setFollowing((fr.data||[]).map(x=>x.following_id));
+  setBlocked((br.data||[]).map(x=>x.blocked_id));
+  setStories(sr.data||[]);
+ }
+ async function loadNotifications(){
+  if(!sb||!user)return;
+  const {data,error}=await sb.from('favehub_notifications').select('id,actor_id,kind,post_id,created_at,is_read').eq('user_id',user.id).order('created_at',{ascending:false}).limit(30);
+  if(error){onNotice('Notifications need the FAVEHUB social upgrade SQL to be installed.');return}
+  const ids=[...new Set((data||[]).map(n=>n.actor_id))];
+  const {data:people}=ids.length?await sb.from('favehub_profiles').select('id,display_name,username,avatar_url').in('id',ids):{data:[]};
+  const pm=Object.fromEntries((people||[]).map(p=>[p.id,p]));
+  setNotifications((data||[]).map(n=>({...n,actor:pm[n.actor_id]||{display_name:'A member'}})));
+ }
+ useEffect(()=>{load();loadNotifications()},[user?.id]);
+ useEffect(()=>{setView(mode==='Explore'?'Explore':'Home')},[mode]);
+
+ async function uploadAsset(asset,folder){
+  if(!asset||!user)return null;
+  const allowed=asset.type.startsWith('image/')||asset.type.startsWith('video/');
+  if(!allowed)throw new Error('Choose an image or video file.');
+  const max=asset.type.startsWith('video/')?100*1024*1024:10*1024*1024;
+  if(asset.size>max)throw new Error(asset.type.startsWith('video/')?'Video must be under 100 MB.':'Image must be under 10 MB.');
+  const ext=(asset.name.split('.').pop()||'bin').toLowerCase().replace(/[^a-z0-9]/g,'');
+  const path=user.id+'/'+folder+'/'+crypto.randomUUID()+'.'+ext;
+  const {error}=await sb.storage.from('favehub-media').upload(path,asset,{upsert:false,contentType:asset.type});
+  if(error)throw error;
+  return sb.storage.from('favehub-media').getPublicUrl(path).data.publicUrl;
+ }
+ async function publish(){
+  if(!user){onNotice('Sign in to publish.');return}
+  if(!draft.trim()&&!file){onNotice('Write something or attach a photo/video.');return}
+  setBusy(true);
+  try{
+   const mediaUrl=file?await uploadAsset(file,'posts'):null;
+   const {error}=await sb.from('favehub_posts').insert({user_id:user.id,content:draft.trim()||' ',media_url:mediaUrl,media_type:file?(file.type.startsWith('video/')?'video':'image'):null});
+   if(error)throw error;
+   setDraft('');setFile(null);await load();onNotice('Your post is published.');
+  }catch(e){onNotice(e.message||'Could not publish your post.')}finally{setBusy(false)}
+ }
+ async function toggleLike(p){
+  if(!user){onNotice('Sign in to like posts.');return}
+  const has=likes.includes(p.id);
+  const res=has?await sb.from('favehub_post_likes').delete().eq('post_id',p.id).eq('user_id',user.id):await sb.from('favehub_post_likes').insert({post_id:p.id,user_id:user.id});
+  if(res.error){onNotice(res.error.message);return}
+  setLikes(old=>has?old.filter(x=>x!==p.id):[...old,p.id]);
+  setPosts(old=>old.map(x=>x.id===p.id?{...x,likes:Math.max(0,x.likes+(has?-1:1))}:x));
+ }
+ async function toggleComments(p){
+  const next=!expanded[p.id];setExpanded(old=>({...old,[p.id]:next}));
+  if(next&&!comments[p.id]){const {data,error}=await sb.from('favehub_comments').select('id,post_id,user_id,content,created_at').eq('post_id',p.id).order('created_at');if(!error)setComments(old=>({...old,[p.id]:data||[]}))}
+ }
+ async function sendComment(p){
+  const content=(commentDraft[p.id]||'').trim();if(!content)return;
+  if(!user){onNotice('Sign in to comment.');return}
+  const {error}=await sb.from('favehub_comments').insert({post_id:p.id,user_id:user.id,content});
+  if(error){onNotice(error.message);return}
+  setCommentDraft(old=>({...old,[p.id]:''}));await load();
+  const {data}=await sb.from('favehub_comments').select('id,post_id,user_id,content,created_at').eq('post_id',p.id).order('created_at');
+  setComments(old=>({...old,[p.id]:data||[]}));setExpanded(old=>({...old,[p.id]:true}));
+ }
+ async function follow(id){
+  if(!user){onNotice('Sign in to follow members.');return}
+  if(id===user.id)return;
+  const has=following.includes(id);
+  const res=has?await sb.from('favehub_follows').delete().eq('follower_id',user.id).eq('following_id',id):await sb.from('favehub_follows').insert({follower_id:user.id,following_id:id});
+  if(res.error){onNotice(res.error.message);return}
+  setFollowing(old=>has?old.filter(x=>x!==id):[...old,id]);
+ }
+ async function publishStory(){
+  if(!user){onNotice('Sign in to share a story.');return}
+  if(!storyDraft.trim()&&!storyFile){onNotice('Add text or a photo/video to your story.');return}
+  try{const media=storyFile?await uploadAsset(storyFile,'stories'):null;
+   const {error}=await sb.from('favehub_stories').insert({user_id:user.id,content:storyDraft.trim(),media_url:media,expires_at:new Date(Date.now()+24*60*60*1000).toISOString()});
+   if(error)throw error;setStoryDraft('');setStoryFile(null);await load();onNotice('Your story is live for 24 hours.');
+  }catch(e){onNotice(e.message||'Could not publish story.')}
+ }
+ async function deletePost(p){
+  if(!user||p.user_id!==user.id)return;
+  if(!confirm('Delete this post?'))return;
+  const {error}=await sb.from('favehub_posts').delete().eq('id',p.id).eq('user_id',user.id);
+  if(error)onNotice(error.message);else{setPosts(old=>old.filter(x=>x.id!==p.id));onNotice('Post deleted.')}
+ }
+ async function blockMember(id){
+  if(!user){onNotice('Sign in to block members.');return}
+  if(!confirm('Block this member? Their posts will be hidden from your feed.'))return;
+  const {error}=await sb.from('favehub_blocks').insert({blocker_id:user.id,blocked_id:id});
+  if(error){onNotice(error.message);return}
+  setBlocked(old=>[...old,id]);onNotice('Member blocked.');
+ }
+ async function reportPost(p){
+  if(!user){onNotice('Sign in to report a post.');return}
+  const reason=prompt('Why are you reporting this post?');
+  if(!reason?.trim())return;
+  const {error}=await sb.from('favehub_post_reports').insert({reporter_id:user.id,post_id:p.id,reason:reason.trim().slice(0,1000)});
+  onNotice(error?error.message:'Report sent to the FAVEHUB moderation queue.');
+ }
+ async function markRead(){
+  if(!user)return;
+  const {error}=await sb.from('favehub_notifications').update({is_read:true}).eq('user_id',user.id).eq('is_read',false);
+  if(!error)setNotifications(old=>old.map(n=>({...n,is_read:true})));
+ }
+ const filtered=useMemo(()=>posts.filter(p=>(view==='Reels'?p.media_type==='video':view==='Stories'?false:true)&&((p.content||'').toLowerCase().includes(query.toLowerCase())||(p.author?.username||'').toLowerCase().includes(query.toLowerCase())||(p.author?.display_name||'').toLowerCase().includes(query.toLowerCase()))&&!blocked.includes(p.user_id)),[posts,view,query,blocked]);
+ const people=profiles.filter(p=>p.id!==user?.id&&((p.username||'').toLowerCase().includes(query.toLowerCase())||(p.display_name||'').toLowerCase().includes(query.toLowerCase())));
+ return <section className="socialhub">
+  <div className="social-tabs">{['Home','Explore','Reels','Stories'].map(v=><button key={v} className={view===v?'selected':''} onClick={()=>setView(v)}>{v}</button>)}<button className="notification-toggle" onClick={()=>{setShowNotifications(!showNotifications);if(!showNotifications)markRead()}}><Bell size={16}/> Notifications {notifications.some(n=>!n.is_read)&&<i>{notifications.filter(n=>!n.is_read).length}</i>}</button></div>
+  {showNotifications&&<div className="social-panel"><div className="panel-title"><b>Notifications</b><button onClick={()=>setShowNotifications(false)}><X size={16}/></button></div>{notifications.length?notifications.map(n=><p key={n.id}><b>{n.actor.display_name}</b> {n.kind==='follow'?'started following you':n.kind==='like'?'liked your post':'commented on your post'} <small>· {stamp(n.created_at)}</small></p>):<p>No notifications yet.</p>}</div>}
+  <div className="social-search"><Search size={17}/><input placeholder="Search posts and members" value={query} onChange={e=>setQuery(e.target.value)}/><button onClick={()=>setShowPeople(!showPeople)}><Users size={16}/> People</button></div>
+  {view==='Stories'&&<div className="social-panel"><h3>Share a 24-hour story</h3><textarea value={storyDraft} maxLength={1500} onChange={e=>setStoryDraft(e.target.value)} placeholder="Share a quick moment..."/><label className="upload-label"><Image size={16}/> Add media<input type="file" accept="image/*,video/*" onChange={e=>setStoryFile(e.target.files?.[0]||null)}/></label>{storyFile&&<small>{storyFile.name}</small>}<button className="primary" onClick={publishStory}>Publish story</button><div className="story-grid">{stories.map(s=><article key={s.id}>{s.media_url&&(s.media_url.match(/\.(mp4|webm|mov)(\?|$)/i)?<video src={s.media_url} controls/>:<img src={s.media_url} alt="Story"/>)}<p>{s.content}</p><small>Expires {stamp(s.expires_at)}</small></article>)}</div></div>}
+  {view!=='Stories'&&<>{view==='Home'&&<div className="social-panel composer-v2"><textarea value={draft} maxLength={5000} onChange={e=>setDraft(e.target.value)} placeholder="What's happening in your world?"/><div className="composer-tools"><label className="upload-label"><Image size={16}/> Photo/video<input type="file" accept="image/*,video/mp4,video/webm" onChange={e=>setFile(e.target.files?.[0]||null)}/></label>{file&&<small>{file.name}</small>}<button className="primary" disabled={busy} onClick={publish}>{busy?'Publishing…':'Share post'}</button></div></div>}
+   {(view==='Explore'||showPeople)&&<div className="social-panel"><h3>Discover members</h3>{people.map(p=><div className="member-row" key={p.id}><span className="mini-avatar">{initials(p.display_name||p.username)}</span><div><b>{p.display_name||'FAVEHUB member'}</b><small>@{p.username||'member'}</small></div><button onClick={()=>follow(p.id)}>{following.includes(p.id)?<><UserCheck size={15}/> Following</>:<><UserPlus size={15}/> Follow</>}</button></div>)}</div>}
+   <div className={view==='Reels'?'reels-grid':'social-feed'}>{filtered.map(p=><article className={view==='Reels'?'social-post reel-card':'social-post'} key={p.id}>
+    <div className="social-post-head"><span className="mini-avatar">{initials(p.author?.display_name||p.author?.username)}</span><div><b>{p.author?.display_name||'FAVEHUB member'}</b><small>@{p.author?.username||'member'} · {stamp(p.created_at)}</small></div><div className="post-tools">{p.user_id===user?.id?<button className="more-post" onClick={()=>deletePost(p)} title="Delete post"><Trash2 size={16}/></button>:<><button className="more-post" onClick={()=>reportPost(p)} title="Report post"><Flag size={16}/></button><button className="more-post" onClick={()=>blockMember(p.user_id)} title="Block member"><Ban size={16}/></button></>}</div></div>
+    {p.content&&p.content.trim()!==' '&&<p className="social-post-text">{p.content}</p>}
+    {p.media_url&&(p.media_type==='video'?<video className="post-media" src={p.media_url} controls playsInline preload="metadata"/>:<img className="post-media" src={p.media_url} alt="Post media" loading="lazy"/>)}
+    <div className="social-post-meta"><span>{p.likes} likes</span><span>{p.commentCount} comments</span></div>
+    <div className="social-post-actions"><button className={likes.includes(p.id)?'is-liked':''} onClick={()=>toggleLike(p)}><Heart size={17}/> Like</button><button onClick={()=>toggleComments(p)}><MessageCircle size={17}/> Comment</button><button onClick={()=>navigator.clipboard?.writeText(location.origin+'/#post-'+p.id).then(()=>onNotice('Post link copied.')).catch(()=>onNotice('Could not copy link.'))}><Share2 size={17}/> Share</button></div>
+    {expanded[p.id]&&<div className="comment-box">{(comments[p.id]||[]).map(c=><p key={c.id}><b>{c.user_id===user?.id?'You':'Member'}</b> {c.content}</p>)}<div><input value={commentDraft[p.id]||''} onChange={e=>setCommentDraft(old=>({...old,[p.id]:e.target.value}))} placeholder="Write a comment..."/><button onClick={()=>sendComment(p)}><Send size={16}/></button></div></div>}
+   </article>)}</div>
+   {filtered.length===0&&<div className="social-panel empty-social"><h3>{view==='Reels'?'No reels yet':'Nothing to show yet'}</h3><p>{view==='Reels'?'Share a video post to start the Reels feed.':'Try another search or be the first to share something.'}</p></div>}
+  </>}
+ </section>
+}

@@ -1,67 +1,41 @@
 # FAVEHUB
 
-A responsive social-networking MVP/PWA starter that brings together familiar social experiences: a community feed, story UI, short-video area, profiles, and messaging entry points.
+FAVEHUB is a responsive social-networking web app and installable PWA powered by React, Supabase and optional LiveKit.
 
-## Included
-- Responsive desktop and mobile layout
-- FAVEHUB branding and light/dark theme
-- Demo community feed, story rail, trending topics and creator suggestions
-- Supabase email/password sign-in and registration wiring
-- Supabase post publishing with optional image/video upload
-- PostgreSQL schema and Row Level Security policies
-- PWA manifest
+## Features
+- Email/password accounts and password recovery
+- Responsive layout with light/dark themes
+- Photo and video posts, likes and comments
+- Member discovery and follow/unfollow
+- 24-hour stories and a video Reels feed
+- In-app notifications for follows, likes and comments
+- One-to-one private messaging
+- Member profiles and profile photo uploads
+- Video calls and live rooms (LiveKit setup required)
+- Post reporting and owner deletion
+- Installable PWA shell
 
-## Run locally
-1. Install Node.js 20+.
-2. In this folder run `npm install`.
-3. Copy `.env.example` to `.env`.
-4. For a visual demo, you can run without Supabase keys: `npm run dev`. Authentication and publishing require Supabase.
-5. Open the local address printed by Vite.
-
-## Connect Supabase
-1. Create a Supabase project.
-2. In Project Settings → API, copy the Project URL and anon/public key into `.env`.
-3. In Supabase SQL Editor, run `supabase/schema.sql`.
-4. In Storage, create a **public** bucket named `post-media`.
-5. Add storage policies so authenticated users can upload only to a folder named with their own auth user ID. Example policies:
-
-```sql
-create policy "Authenticated upload to own folder" on storage.objects
-for insert to authenticated
-with check (bucket_id='post-media' and (storage.foldername(name))[1]=auth.uid()::text);
-
-create policy "Public read post media" on storage.objects
-for select to public using (bucket_id='post-media');
-
-create policy "Owner can delete own media" on storage.objects
-for delete to authenticated
-using (bucket_id='post-media' and (storage.foldername(name))[1]=auth.uid()::text);
+## Install
+Requires Node.js 20+.
+```sh
+npm install
+cp .env.example .env
+npm run dev
 ```
+Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in `.env`. Only the public anon/publishable key belongs in the frontend.
 
-6. Set Authentication → URL Configuration with your local and production site URLs.
-7. Configure email confirmation and password reset settings before public launch.
+## Supabase setup
+Follow [supabase/FAVEHUB_SETUP.md](supabase/FAVEHUB_SETUP.md) and run the three FAVEHUB-specific SQL scripts in the documented order. **Do not run `supabase/schema.sql` on the shared Soteria Survey Supabase project.** The FAVEHUB-specific scripts are additive and keep all objects namespaced.
 
-## Build
-`npm run build`
+## Build and deploy
+```sh
+npm run build
+```
+Publish `dist` on Render, Netlify or Vercel. On Render use `npm install && npm run build` and publish directory `dist`.
 
-The production output is in `dist/`.
-
-## Deployment
-Deploy the repository to Vercel, Netlify, Render Static Site, or another static hosting provider.
-- Build command: `npm run build`
-- Publish directory: `dist`
-- Environment variables: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`
-
-## Important production work still required
-This is a functioning starter/MVP foundation, not a finished global social network. Before opening to the public, add and test:
-- Complete messaging UI, realtime subscriptions and conversation creation
-- Working stories publishing/viewer and automatic expiry cleanup
-- Dedicated vertical Reels player, video transcoding and moderation
-- Camera capture, effects/filters and native push notifications
-- Likes/comments/follows UI with server-side counters and notifications
-- Reporting, blocking, moderation queues, age-appropriate safeguards and appeals
-- Rate limiting, spam/fraud protection, abuse detection and audit logs
-- Privacy policy, terms, community guidelines, account deletion and data export
-- Backups, monitoring, accessibility testing and security review
-
-Do not put a Supabase service-role key in frontend environment variables. Only use the anon/public key in this client app; enforce access with RLS.
+## Security and operational notes
+- Supabase Row Level Security is required; never disable it.
+- Never expose service-role or LiveKit secrets through Vite variables.
+- Public post/story media is visible to visitors; do not upload private media.
+- Review reports, set backups/retention, publish policies, and test with multiple accounts before public launch.
+- LiveKit host access is limited to the room owner; configure the optional allowed origin in Edge Function secrets.
