@@ -131,3 +131,4 @@ main{min-width:0;width:100%}.post,.composer,.profile-panel,.live-panel{max-width
 .reels-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px}
 .reel-card .post-media{height:390px;object-fit:cover}
 @media(max-width:620px){.social-tabs .notification-toggle{margin-left:0}.social-search{flex-wrap:wrap}.social-search input{min-width:150px}.reels-grid{grid-template-columns:1fr 1fr}.reel-card .post-media{height:300px}.social-panel,.social-post{padding:13px}}
+\n.post-tools{margin-left:auto;display:flex;align-items:center;gap:4px}\n
