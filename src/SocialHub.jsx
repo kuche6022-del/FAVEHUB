@@ -44,7 +44,7 @@ export default function SocialHub({user,mode='Home',onNotice=()=>{},search=''}){
   setProfiles(Object.values(pm));
   setPosts(rows.map(p=>({...p,author:pm[p.user_id]||{display_name:'FAVEHUB member',username:'member'},likes:(lr.data||[]).filter(l=>l.post_id===p.id).length,commentCount:(cr.data||[]).filter(c=>c.post_id===p.id).length})));
   setLikes(user?(lr.data||[]).filter(l=>l.user_id===user.id).map(l=>l.post_id):[]);
-  setComments(Object.fromEntries(rows.map(p=>[p.id,(cr.data||[]).filter(c=>c.post_id===p.id)])));
+  setComments(Object.fromEntries(rows.map(p=>[p.id,(cr.data||[]).filter(c=>c.post_id===p.id).map(c=>({...c,author:pm[c.user_id]}))])));
   setFollowing((fr.data||[]).map(x=>x.following_id));
   setBlocked((br.data||[]).map(x=>x.blocked_id));
   setStories(sr.data||[]);
@@ -58,7 +58,7 @@ export default function SocialHub({user,mode='Home',onNotice=()=>{},search=''}){
   const pm=Object.fromEntries((people||[]).map(p=>[p.id,p]));
   setNotifications((data||[]).map(n=>({...n,actor:pm[n.actor_id]||{display_name:'A member'}})));
  }
- useEffect(()=>{load();loadNotifications()},[user?.id]);
+ useEffect(()=>{load();loadNotifications();if(!user||!sb)return;const channel=sb.channel('favehub-notifications-'+user.id).on('postgres_changes',{event:'INSERT',schema:'public',table:'favehub_notifications',filter:'user_id=eq.'+user.id},()=>loadNotifications()).subscribe();return()=>{sb.removeChannel(channel)}},[user?.id]);
  useEffect(()=>{setView(mode==='Explore'?'Explore':'Home')},[mode]);
  useEffect(()=>{setQuery(search||'')},[search]);
 
@@ -104,7 +104,7 @@ export default function SocialHub({user,mode='Home',onNotice=()=>{},search=''}){
   if(error){onNotice(error.message);return}
   setCommentDraft(old=>({...old,[p.id]:''}));await load();
   const {data}=await sb.from('favehub_comments').select('id,post_id,user_id,content,created_at').eq('post_id',p.id).order('created_at');
-  setComments(old=>({...old,[p.id]:data||[]}));setExpanded(old=>({...old,[p.id]:true}));
+  setComments(old=>({...old,[p.id]:(data||[]).map(c=>({...c,author:profiles.find(pf=>pf.id===c.user_id)}))}));setExpanded(old=>({...old,[p.id]:true}));
  }
  async function follow(id){
   if(!user){onNotice('Sign in to follow members.');return}
@@ -153,7 +153,7 @@ export default function SocialHub({user,mode='Home',onNotice=()=>{},search=''}){
   <div className="social-tabs">{['Home','Explore','Reels','Stories'].map(v=><button key={v} className={view===v?'selected':''} onClick={()=>setView(v)}>{v}</button>)}<button className="notification-toggle" onClick={async()=>{const open=!showNotifications;setShowNotifications(open);if(open){await loadNotifications();await markRead()}}}><Bell size={16}/> Notifications {notifications.some(n=>!n.is_read)&&<i>{notifications.filter(n=>!n.is_read).length}</i>}</button></div>
   {showNotifications&&<div className="social-panel"><div className="panel-title"><b>Notifications</b><button onClick={()=>setShowNotifications(false)}><X size={16}/></button></div>{notifications.length?notifications.map(n=><p key={n.id}><b>{n.actor.display_name}</b> {n.kind==='follow'?'started following you':n.kind==='like'?'liked your post':'commented on your post'} <small>· {stamp(n.created_at)}</small></p>):<p>No notifications yet.</p>}</div>}
   <div className="social-search"><Search size={17}/><input placeholder="Search posts and members" value={query} onChange={e=>setQuery(e.target.value)}/><button onClick={()=>setShowPeople(!showPeople)}><Users size={16}/> People</button></div>
-  {view==='Stories'&&<div className="social-panel"><h3>Share a 24-hour story</h3><textarea value={storyDraft} maxLength={1500} onChange={e=>setStoryDraft(e.target.value)} placeholder="Share a quick moment..."/><label className="upload-label"><Image size={16}/> Add media<input type="file" accept="image/*,video/*" onChange={e=>setStoryFile(e.target.files?.[0]||null)}/></label>{storyFile&&<small>{storyFile.name}</small>}<button className="primary" onClick={publishStory}>Publish story</button><div className="story-grid">{stories.map(s=><article key={s.id}>{s.media_url&&(s.media_url.match(/\.(mp4|webm|mov)(\?|$)/i)?<video src={s.media_url} controls/>:<img src={s.media_url} alt="Story"/>)}<p>{s.content}</p><small>Expires {stamp(s.expires_at)}</small></article>)}</div></div>}
+  {view==='Stories'&&<div className="social-panel"><h3>Share a 24-hour story</h3><textarea value={storyDraft} maxLength={1500} onChange={e=>setStoryDraft(e.target.value)} placeholder="Share a quick moment..."/><label className="upload-label"><Image size={16}/> Add media<input type="file" accept="image/*,video/*" onChange={e=>setStoryFile(e.target.files?.[0]||null)}/></label>{storyFile&&<small>{storyFile.name}</small>}<button className="primary" onClick={publishStory}>Publish story</button><div className="story-grid">{stories.map(s=><article key={s.id}><b>{profiles.find(p=>p.id===s.user_id)?.display_name||'FAVEHUB member'}</b>{s.media_url&&(s.media_url.match(/\.(mp4|webm|mov)(\?|$)/i)?<video src={s.media_url} controls/>:<img src={s.media_url} alt="Story"/>)}<p>{s.content}</p><small>Expires {stamp(s.expires_at)}</small></article>)}</div></div>}
   {view!=='Stories'&&<>{view==='Home'&&<div className="social-panel composer-v2"><textarea value={draft} maxLength={5000} onChange={e=>setDraft(e.target.value)} placeholder="What's happening in your world?"/><div className="composer-tools"><label className="upload-label"><Image size={16}/> Photo/video<input type="file" accept="image/*,video/mp4,video/webm" onChange={e=>setFile(e.target.files?.[0]||null)}/></label>{file&&<small>{file.name}</small>}<button className="primary" disabled={busy} onClick={publish}>{busy?'Publishing…':'Share post'}</button></div></div>}
    {(view==='Explore'||showPeople)&&<div className="social-panel"><h3>Discover members</h3>{people.map(p=><div className="member-row" key={p.id}><span className="mini-avatar">{initials(p.display_name||p.username)}</span><div><b>{p.display_name||'FAVEHUB member'}</b><small>@{p.username||'member'}</small></div><button onClick={()=>follow(p.id)}>{following.includes(p.id)?<><UserCheck size={15}/> Following</>:<><UserPlus size={15}/> Follow</>}</button></div>)}</div>}
    <div className={view==='Reels'?'reels-grid':'social-feed'}>{filtered.map(p=><article className={view==='Reels'?'social-post reel-card':'social-post'} key={p.id}>
@@ -162,7 +162,7 @@ export default function SocialHub({user,mode='Home',onNotice=()=>{},search=''}){
     {p.media_url&&(p.media_type==='video'?<video className="post-media" src={p.media_url} controls playsInline preload="metadata"/>:<img className="post-media" src={p.media_url} alt="Post media" loading="lazy"/>)}
     <div className="social-post-meta"><span>{p.likes} likes</span><span>{p.commentCount} comments</span></div>
     <div className="social-post-actions"><button className={likes.includes(p.id)?'is-liked':''} onClick={()=>toggleLike(p)}><Heart size={17}/> Like</button><button onClick={()=>toggleComments(p)}><MessageCircle size={17}/> Comment</button><button onClick={()=>navigator.clipboard?.writeText(location.origin+'/#post-'+p.id).then(()=>onNotice('Post link copied.')).catch(()=>onNotice('Could not copy link.'))}><Share2 size={17}/> Share</button></div>
-    {expanded[p.id]&&<div className="comment-box">{(comments[p.id]||[]).map(c=><p key={c.id}><b>{c.user_id===user?.id?'You':'Member'}</b> {c.content}</p>)}<div><input value={commentDraft[p.id]||''} onChange={e=>setCommentDraft(old=>({...old,[p.id]:e.target.value}))} placeholder="Write a comment..."/><button onClick={()=>sendComment(p)}><Send size={16}/></button></div></div>}
+    {expanded[p.id]&&<div className="comment-box">{(comments[p.id]||[]).map(c=><p key={c.id}><b>{c.user_id===user?.id?'You':c.author?.display_name||'FAVEHUB member'}</b> {c.content}</p>)}<div><input value={commentDraft[p.id]||''} onChange={e=>setCommentDraft(old=>({...old,[p.id]:e.target.value}))} placeholder="Write a comment..."/><button onClick={()=>sendComment(p)}><Send size={16}/></button></div></div>}
    </article>)}</div>
    {filtered.length===0&&<div className="social-panel empty-social"><h3>{view==='Reels'?'No reels yet':'Nothing to show yet'}</h3><p>{view==='Reels'?'Share a video post to start the Reels feed.':'Try another search or be the first to share something.'}</p></div>}
   </>}
