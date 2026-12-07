@@ -25,7 +25,7 @@ npm run dev
 Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in `.env`. Only the public anon/publishable key belongs in the frontend.
 
 ## Supabase setup
-Follow [supabase/FAVEHUB_SETUP.md](supabase/FAVEHUB_SETUP.md) and run the three FAVEHUB-specific SQL scripts in the documented order. **Do not run `supabase/schema.sql` on the shared Soteria Survey Supabase project.** The FAVEHUB-specific scripts are additive and keep all objects namespaced.
+Follow [supabase/FAVEHUB_SETUP.md](supabase/FAVEHUB_SETUP.md) and run the four FAVEHUB-specific SQL scripts in the documented order. **Do not run `supabase/schema.sql` on the shared Soteria Survey Supabase project.** The FAVEHUB-specific scripts are additive and keep all objects namespaced.
 
 ## Build and deploy
 ```sh
@@ -37,5 +37,6 @@ Publish `dist` on Render, Netlify or Vercel. On Render use `npm install && npm r
 - Supabase Row Level Security is required; never disable it.
 - Never expose service-role or LiveKit secrets through Vite variables.
 - Public post/story media is visible to visitors; do not upload private media.
+- Provision moderators manually in `favehub_moderators`; never expose service-role keys.
 - Review reports, set backups/retention, publish policies, and test with multiple accounts before public launch.
 - LiveKit host access is limited to the room owner; configure the optional allowed origin in Edge Function secrets.
