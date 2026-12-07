@@ -106,7 +106,7 @@ drop policy if exists "FAVEHUB live room owner delete" on public.favehub_live_ro
 create policy "FAVEHUB live room owner delete" on public.favehub_live_rooms for delete to authenticated using(owner_id=auth.uid());
 
 create or replace function public.favehub_notify_activity()
-returns trigger language plpgsql security definer set search_path=public as $$
+returns trigger language plpgsql security definer set search_path='' as $
 declare recipient uuid; target_post uuid; actor uuid;
 begin
  if tg_table_name='favehub_follows' then
