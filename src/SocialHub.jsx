@@ -23,7 +23,8 @@ export default function SocialHub({user,mode='Home',onNotice=()=>{}}){
  const [stories,setStories]=useState([]);
  const [storyDraft,setStoryDraft]=useState('');
  const [storyFile,setStoryFile]=useState(null);
- const [following,setFollowing]=useState([]);\n const [blocked,setBlocked]=useState([]);
+ const [following,setFollowing]=useState([]);
+ const [blocked,setBlocked]=useState([]);
  const [showPeople,setShowPeople]=useState(false);
 
  async function load(){
@@ -35,7 +36,8 @@ export default function SocialHub({user,mode='Home',onNotice=()=>{}}){
    sb.from('favehub_profiles').select('id,username,display_name,avatar_url,bio').limit(150),
    ids.length?sb.from('favehub_post_likes').select('post_id,user_id').in('post_id',ids):Promise.resolve({data:[]}),
    ids.length?sb.from('favehub_comments').select('id,post_id,user_id,content,created_at').in('post_id',ids).order('created_at',{ascending:true}):Promise.resolve({data:[]}),
-   user?sb.from('favehub_follows').select('following_id').eq('follower_id',user.id):Promise.resolve({data:[]}),\n   user?sb.from('favehub_blocks').select('blocked_id').eq('blocker_id',user.id):Promise.resolve({data:[]}),
+   user?sb.from('favehub_follows').select('following_id').eq('follower_id',user.id):Promise.resolve({data:[]}),
+   user?sb.from('favehub_blocks').select('blocked_id').eq('blocker_id',user.id):Promise.resolve({data:[]}),
    sb.from('favehub_stories').select('id,user_id,content,media_url,created_at,expires_at').gt('expires_at',new Date().toISOString()).order('created_at',{ascending:false}).limit(40)
   ]);
   const pm=Object.fromEntries((pr.data||[]).map(p=>[p.id,p]));
@@ -43,7 +45,8 @@ export default function SocialHub({user,mode='Home',onNotice=()=>{}}){
   setPosts(rows.map(p=>({...p,author:pm[p.user_id]||{display_name:'FAVEHUB member',username:'member'},likes:(lr.data||[]).filter(l=>l.post_id===p.id).length,commentCount:(cr.data||[]).filter(c=>c.post_id===p.id).length})));
   setLikes(user?(lr.data||[]).filter(l=>l.user_id===user.id).map(l=>l.post_id):[]);
   setComments(Object.fromEntries(rows.map(p=>[p.id,(cr.data||[]).filter(c=>c.post_id===p.id)])));
-  setFollowing((fr.data||[]).map(x=>x.following_id));\n  setBlocked((br.data||[]).map(x=>x.blocked_id));
+  setFollowing((fr.data||[]).map(x=>x.following_id));
+  setBlocked((br.data||[]).map(x=>x.blocked_id));
   setStories(sr.data||[]);
  }
  async function loadNotifications(){
@@ -124,7 +127,14 @@ export default function SocialHub({user,mode='Home',onNotice=()=>{}}){
   const {error}=await sb.from('favehub_posts').delete().eq('id',p.id).eq('user_id',user.id);
   if(error)onNotice(error.message);else{setPosts(old=>old.filter(x=>x.id!==p.id));onNotice('Post deleted.')}
  }
- async function blockMember(id){\n  if(!user){onNotice('Sign in to block members.');return}\n  if(!confirm('Block this member? Their posts will be hidden from your feed.'))return;\n  const {error}=await sb.from('favehub_blocks').insert({blocker_id:user.id,blocked_id:id});\n  if(error){onNotice(error.message);return}\n  setBlocked(old=>[...old,id]);onNotice('Member blocked.');\n }\n async function reportPost(p){
+ async function blockMember(id){
+  if(!user){onNotice('Sign in to block members.');return}
+  if(!confirm('Block this member? Their posts will be hidden from your feed.'))return;
+  const {error}=await sb.from('favehub_blocks').insert({blocker_id:user.id,blocked_id:id});
+  if(error){onNotice(error.message);return}
+  setBlocked(old=>[...old,id]);onNotice('Member blocked.');
+ }
+ async function reportPost(p){
   if(!user){onNotice('Sign in to report a post.');return}
   const reason=prompt('Why are you reporting this post?');
   if(!reason?.trim())return;
