@@ -49,7 +49,7 @@ create table if not exists public.favehub_messages (
 create index if not exists favehub_messages_conversation_idx on public.favehub_messages(conversation_id,created_at);
 
 create or replace function public.favehub_sync_profile()
-returns trigger language plpgsql security definer set search_path='' as $
+returns trigger language plpgsql security definer set search_path='' as $favehub$
 begin
   -- Only create FAVEHUB profiles for users who explicitly use FAVEHUB.
   -- The Supabase project is shared with Soteria Survey and other apps.
@@ -69,7 +69,7 @@ begin
     username=excluded.username, display_name=excluded.display_name, bio=excluded.bio,
     location=excluded.location, website=excluded.website, avatar_url=excluded.avatar_url, updated_at=now();
   return new;
-end; $$;
+end; $favehub$;
 drop trigger if exists favehub_auth_profile_sync on auth.users;
 create trigger favehub_auth_profile_sync after insert or update of raw_user_meta_data on auth.users
 for each row execute function public.favehub_sync_profile();
