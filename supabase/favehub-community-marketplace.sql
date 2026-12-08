@@ -44,6 +44,16 @@ create table if not exists public.favehub_verification_requests(
 );
 create index if not exists favehub_communities_created_idx on public.favehub_communities(created_at desc);
 create index if not exists favehub_marketplace_created_idx on public.favehub_marketplace(created_at desc);
+create or replace function public.favehub_add_community_owner()
+returns trigger language plpgsql security definer set search_path='' as $owner$
+begin
+ insert into public.favehub_community_members(community_id,user_id,role) values(new.id,new.owner_id,'owner') on conflict do nothing;
+ return new;
+end; $owner$;
+drop trigger if exists favehub_community_owner_membership on public.favehub_communities;
+create trigger favehub_community_owner_membership after insert on public.favehub_communities for each row execute function public.favehub_add_community_owner();
+revoke all on function public.favehub_add_community_owner() from public,anon,authenticated;
+
 alter table public.favehub_communities enable row level security;
 alter table public.favehub_community_members enable row level security;
 alter table public.favehub_saved_posts enable row level security;
@@ -59,7 +69,7 @@ create policy "FAVEHUB communities owner update" on public.favehub_communities f
 drop policy if exists "FAVEHUB community membership public read" on public.favehub_community_members;
 create policy "FAVEHUB community membership public read" on public.favehub_community_members for select using(true);
 drop policy if exists "FAVEHUB member joins self" on public.favehub_community_members;
-create policy "FAVEHUB member joins self" on public.favehub_community_members for insert to authenticated with check(user_id=auth.uid() and role in ('member','owner'));
+create policy "FAVEHUB member joins self" on public.favehub_community_members for insert to authenticated with check(user_id=auth.uid() and role='member');
 drop policy if exists "FAVEHUB member leaves self" on public.favehub_community_members;
 create policy "FAVEHUB member leaves self" on public.favehub_community_members for delete to authenticated using(user_id=auth.uid());
 drop policy if exists "FAVEHUB saved posts owner read" on public.favehub_saved_posts;
