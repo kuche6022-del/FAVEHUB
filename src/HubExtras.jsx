@@ -1,0 +1,71 @@
+import React,{useEffect,useState} from 'react';
+import {Users,Plus,Bookmark,Store,BadgeCheck,Clapperboard,Play,Heart,MessageCircle,Upload,Search,ExternalLink,CheckCircle2,ShoppingBag,ArrowUpRight} from 'lucide-react';
+const sb=()=>window.__favehubSupabase;
+const money=n=>new Intl.NumberFormat('en-NG',{style:'currency',currency:'NGN',maximumFractionDigits:0}).format(Number(n)||0);
+export default function HubExtras({user,feature='Communities',onNotice=()=>{}}){
+ const db=sb(),[items,setItems]=useState([]),[mine,setMine]=useState([]),[loading,setLoading]=useState(true),[title,setTitle]=useState(''),[description,setDescription]=useState(''),[category,setCategory]=useState('General'),[price,setPrice]=useState(''),[contact,setContact]=useState(''),[file,setFile]=useState(null),[busy,setBusy]=useState(false),[query,setQuery]=useState(''),[joined,setJoined]=useState([]);
+ async function load(){
+  if(!db){setLoading(false);return}setLoading(true);
+  if(feature==='Communities'){
+   const [{data,error},{data:members}]=await Promise.all([db.from('favehub_communities').select('*').order('created_at',{ascending:false}).limit(80),user?db.from('favehub_community_members').select('community_id').eq('user_id',user.id):Promise.resolve({data:[]})]);
+   if(error)onNotice('Community database setup is needed: '+error.message);setItems(data||[]);setJoined((members||[]).map(x=>x.community_id));
+  }else if(feature==='Marketplace'){
+   const {data,error}=await db.from('favehub_marketplace').select('*').eq('status','active').order('created_at',{ascending:false}).limit(80);if(error)onNotice('Marketplace database setup is needed: '+error.message);setItems(data||[]);
+  }else if(feature==='Saved Posts'){
+   if(!user){setItems([]);setLoading(false);return}
+   const {data,error}=await db.from('favehub_saved_posts').select('post_id,created_at,favehub_posts(id,user_id,content,media_url,media_type,created_at)').eq('user_id',user.id).order('created_at',{ascending:false});
+   if(error)onNotice('Saved Posts database setup is needed: '+error.message);setItems((data||[]).map(x=>x.favehub_posts).filter(Boolean));
+  }else if(feature==='Reels'){
+   const {data,error}=await db.from('favehub_posts').select('id,user_id,content,media_url,media_type,created_at').eq('media_type','video').not('media_url','is',null).order('created_at',{ascending:false}).limit(60);
+   if(error)onNotice('Reels could not load: '+error.message);setItems(data||[]);
+  }else if(feature==='Verified Accounts'){
+   if(user){const {data}=await db.from('favehub_verification_requests').select('id,status,created_at').eq('user_id',user.id).order('created_at',{ascending:false}).limit(1);setMine(data||[])}
+  }
+  setLoading(false);
+ }
+ useEffect(()=>{load()},[feature,user?.id]);
+ async function upload(){
+  if(!user||!file)return null;
+  const ext=file.name.split('.').pop()?.toLowerCase()||'bin',path=user.id+'/'+Date.now()+'-'+crypto.randomUUID()+'.'+ext;
+  const {error}=await db.storage.from('favehub-media').upload(path,file,{upsert:false,contentType:file.type});
+  if(error)throw error;return db.storage.from('favehub-media').getPublicUrl(path).data.publicUrl;
+ }
+ async function create(e){
+  e.preventDefault();if(!user){onNotice('Please sign in first.');return}if(!title.trim()||!description.trim()){onNotice('Please complete the title and description.');return}
+  setBusy(true);try{
+   if(feature==='Communities'){
+    const {data,error}=await db.from('favehub_communities').insert({owner_id:user.id,name:title.trim(),description:description.trim(),category}).select().single();if(error)throw error;
+    const {error:joinError}=await db.from('favehub_community_members').insert({community_id:data.id,user_id:user.id,role:'owner'});if(joinError)throw joinError;onNotice('Your community has been created.');
+   }else{
+    if(!price||Number(price)<=0)throw new Error('Enter a valid price in naira.');
+    const image_url=file?await upload():null;
+    const {error}=await db.from('favehub_marketplace').insert({seller_id:user.id,title:title.trim(),description:description.trim(),category,price_ngn:Number(price),contact,image_url});if(error)throw error;onNotice('Your marketplace listing is live.');
+   }
+   setTitle('');setDescription('');setPrice('');setContact('');setFile(null);await load();
+  }catch(err){onNotice(err.message||'Could not save. Check database setup.')}finally{setBusy(false)}
+ }
+ async function join(id){
+  if(!user){onNotice('Sign in to join communities.');return}
+  const {error}=await db.from('favehub_community_members').insert({community_id:id,user_id:user.id,role:'member'});
+  if(error&&error.code!=='23505'){onNotice(error.message);return}setJoined(v=>[...v,id]);onNotice('You joined the community.');
+ }
+ async function save(id){
+  if(!user){onNotice('Sign in to save posts.');return}
+  const {error}=await db.from('favehub_saved_posts').insert({user_id:user.id,post_id:id});
+  if(error&&error.code!=='23505')onNotice(error.message);else onNotice('Post saved to your collection.');
+ }
+ async function apply(e){
+  e.preventDefault();if(!user){onNotice('Sign in to request verification.');return}
+  setBusy(true);const {error}=await db.from('favehub_verification_requests').insert({user_id:user.id,reason:description.trim(),profile_url:contact.trim()||null});
+  setBusy(false);if(error)onNotice(error.message);else{onNotice('Verification request submitted for review.');setDescription('');setContact('');await load()}
+ }
+ const filtered=items.filter(x=>((x.name||x.title||x.content||'')+' '+(x.description||'')).toLowerCase().includes(query.toLowerCase()));
+ if(feature==='Verified Accounts')return <section className="hub-extra"><header><BadgeCheck/><div><h2>Verified Accounts</h2><p>Request a genuine identity and authenticity review for your public profile.</p></div></header><div className="hub-extra-card"><h3>Verification request</h3>{mine.length?<p>Your latest request: <b>{mine[0].status}</b>. We will update its status after a moderator review.</p>:<form onSubmit={apply}><label>Why should your account be verified?<textarea required minLength="30" value={description} onChange={e=>setDescription(e.target.value)} placeholder="Tell us about your public work, creator presence, organisation or public identity (at least 30 characters)."/></label><label>Public website or social profile (optional)<input value={contact} onChange={e=>setContact(e.target.value)} placeholder="https://..."/></label><button className="primary" disabled={busy}>{busy?'Submitting…':'Submit for review'}</button></form>}<p className="hub-muted">Verification is reviewed by FAVEHUB moderators. A request does not guarantee a badge, and FAVEHUB will never ask for your password or payment to verify your account.</p></div></section>;
+ return <section className="hub-extra">
+  <header>{feature==='Communities'?<Users/>:feature==='Marketplace'?<Store/>:feature==='Reels'?<Clapperboard/>:<Bookmark/>}<div><h2>{feature}</h2><p>{feature==='Communities'?'Find your people, share interests and build groups.':feature==='Marketplace'?'Discover items listed by other FAVEHUB members.':feature==='Reels'?'Watch short videos from the community.':'Your saved posts, ready when you need them.'}</p></div></header>
+  <div className="hub-extra-tools"><div className="hub-search"><Search/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder={'Search '+feature.toLowerCase()}/></div></div>
+  {user&&(feature==='Communities'||feature==='Marketplace')&&<details className="hub-create"><summary><Plus size={17}/> {feature==='Communities'?'Create a community':'Create a listing'}</summary><form onSubmit={create}><label>{feature==='Communities'?'Community name':'Item or service title'}<input required maxLength="90" value={title} onChange={e=>setTitle(e.target.value)}/></label><label>Description<textarea required maxLength="2000" value={description} onChange={e=>setDescription(e.target.value)}/></label><label>Category<select value={category} onChange={e=>setCategory(e.target.value)}>{['General','Technology','Education','Business','Entertainment','Fashion','Food','Home','Services','Sports','Lifestyle'].map(x=><option key={x}>{x}</option>)}</select></label>{feature==='Marketplace'&&<><label>Price (NGN)<input type="number" min="1" required value={price} onChange={e=>setPrice(e.target.value)}/></label><label>Contact details (phone or WhatsApp)<input required value={contact} onChange={e=>setContact(e.target.value)}/></label><label>Product photo (optional)<input type="file" accept="image/jpeg,image/png,image/webp" onChange={e=>setFile(e.target.files?.[0]||null)}/></label></>}<button className="primary" disabled={busy}>{busy?'Saving…':feature==='Communities'?'Create community':'Publish listing'}</button></form></details>}
+  {loading?<p className="hub-muted">Loading…</p>:!filtered.length?<div className="hub-empty"><div>{feature==='Reels'?<Play/>:feature==='Marketplace'?<ShoppingBag/>:<Users/>}</div><b>No {feature.toLowerCase()} to show yet</b><p>Be one of the first to add something to FAVEHUB.</p></div>:<div className={feature==='Reels'?'reels-grid':'hub-cards'}>{filtered.map(x=>feature==='Reels'?<article className="reel-card" key={x.id}><video src={x.media_url} controls playsInline preload="metadata"/><p>{x.content}</p><button onClick={()=>save(x.id)}><Bookmark size={16}/> Save</button></article>:<article className="hub-card" key={x.id}>{x.image_url&&<img src={x.image_url} alt={x.title}/>}<div className="hub-card-body"><span className="hub-category">{x.category||'FAVEHUB'}</span><h3>{x.name||x.title||x.content}</h3><p>{x.description||''}</p>{feature==='Marketplace'?<><strong className="hub-price">{money(x.price_ngn)}</strong><a className="hub-contact" href={'https://wa.me/'+(x.contact||'').replace(/[^0-9]/g,'')} target="_blank" rel="noreferrer">Contact seller on WhatsApp <ArrowUpRight size={15}/></a></>:<button className="primary" disabled={joined.includes(x.id)} onClick={()=>join(x.id)}>{joined.includes(x.id)?'Joined':'Join community'}</button>}{feature==='Saved Posts'&&<span className="hub-muted">Saved post</span>}</div></article>)}</div>}
+  {feature==='Marketplace'&&<p className="hub-muted">Buyers and sellers arrange transactions directly. FAVEHUB does not hold payments or guarantee listings. Stay alert for scams and never share one-time passwords.</p>}
+ </section>
+}
