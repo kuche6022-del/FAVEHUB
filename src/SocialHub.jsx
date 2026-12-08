@@ -1,5 +1,5 @@
 import React,{useEffect,useMemo,useState} from 'react';
-import {Image,Video,Heart,MessageCircle,Share2,Send,Users,Bell,Plus,Trash2,Flag,UserPlus,UserCheck,Play,Clock,Search,X,Ban} from 'lucide-react';
+import {Image,Video,Heart,MessageCircle,Share2,Send,Users,Bell,Plus,Trash2,Flag,UserPlus,UserCheck,Play,Clock,Search,X,Ban,Bookmark,BookmarkCheck} from 'lucide-react';
 
 const client=()=>window.__favehubSupabase;
 const initials=(s='F')=>s.trim().slice(0,1).toUpperCase()||'F';
@@ -16,6 +16,7 @@ export default function SocialHub({user,mode='Home',onNotice=()=>{},search='',on
  const [friendQuery,setFriendQuery]=useState('');
  const [friendBusy,setFriendBusy]=useState(false);
  const [likes,setLikes]=useState([]);
+ const [savedIds,setSavedIds]=useState([]);
  const [comments,setComments]=useState({});
  const [commentDraft,setCommentDraft]=useState({});
  const [expanded,setExpanded]=useState({});
@@ -57,6 +58,7 @@ export default function SocialHub({user,mode='Home',onNotice=()=>{},search='',on
   setProfiles(Object.values(pm));
   setPosts(rows.map(p=>({...p,author:pm[p.user_id]||{display_name:'FAVEHUB member',username:'member'},likes:(lr.data||[]).filter(l=>l.post_id===p.id).length,commentCount:(cr.data||[]).filter(c=>c.post_id===p.id).length})));
   setLikes(user?(lr.data||[]).filter(l=>l.user_id===user.id).map(l=>l.post_id):[]);
+  if(user){const {data:savedRows,error:savedError}=await sb.from('favehub_saved_posts').select('post_id').eq('user_id',user.id);if(savedError)onNotice('Saved Posts could not load: '+savedError.message);setSavedIds((savedRows||[]).map(x=>x.post_id));}else setSavedIds([]);
   setComments(Object.fromEntries(rows.map(p=>[p.id,(cr.data||[]).filter(c=>c.post_id===p.id).map(c=>({...c,author:pm[c.user_id]}))])));
   setFollowing((fr.data||[]).map(x=>x.following_id));
   setBlocked((br.data||[]).map(x=>x.blocked_id));
@@ -148,6 +150,14 @@ export default function SocialHub({user,mode='Home',onNotice=()=>{},search='',on
   setLikes(old=>has?old.filter(x=>x!==p.id):[...old,p.id]);
   setPosts(old=>old.map(x=>x.id===p.id?{...x,likes:Math.max(0,x.likes+(has?-1:1))}:x));
  }
+ async function toggleSaved(p){
+  if(!user){onNotice('Sign in to save posts.');return}
+  const has=savedIds.includes(p.id);
+  const result=has?await sb.from('favehub_saved_posts').delete().eq('user_id',user.id).eq('post_id',p.id):await sb.from('favehub_saved_posts').insert({user_id:user.id,post_id:p.id});
+  if(result.error){onNotice('Could not update Saved Posts: '+result.error.message);return}
+  setSavedIds(old=>has?old.filter(id=>id!==p.id):[...old,p.id]);
+  onNotice(has?'Post removed from Saved Posts.':'Post saved. Find it in Saved Posts.');
+ }
  async function toggleComments(p){
   const next=!expanded[p.id];setExpanded(old=>({...old,[p.id]:next}));
   if(next&&!comments[p.id]){const {data,error}=await sb.from('favehub_comments').select('id,post_id,user_id,content,created_at').eq('post_id',p.id).order('created_at');if(!error)setComments(old=>({...old,[p.id]:data||[]}))}
@@ -223,7 +233,7 @@ export default function SocialHub({user,mode='Home',onNotice=()=>{},search='',on
     {p.content&&p.content.trim()!==' '&&<p className="social-post-text">{p.content}</p>}
     {p.media_url&&(p.media_type==='video'?<video className="post-media" src={p.media_url} controls playsInline preload="metadata"/>:<img className="post-media" src={p.media_url} alt="Post media" loading="lazy"/>)}
     <div className="social-post-meta"><span>{p.likes} likes</span><span>{p.commentCount} comments</span></div>
-    <div className="social-post-actions"><button className={likes.includes(p.id)?'is-liked':''} onClick={()=>toggleLike(p)}><Heart size={17}/> Like</button><button onClick={()=>toggleComments(p)}><MessageCircle size={17}/> Comment</button><button onClick={()=>navigator.clipboard?.writeText(location.origin+'/#post-'+p.id).then(()=>onNotice('Post link copied.')).catch(()=>onNotice('Could not copy link.'))}><Share2 size={17}/> Share</button></div>
+    <div className="social-post-actions"><button className={likes.includes(p.id)?'is-liked':''} onClick={()=>toggleLike(p)}><Heart size={17}/> Like</button><button onClick={()=>toggleComments(p)}><MessageCircle size={17}/> Comment</button><button className={savedIds.includes(p.id)?'is-saved':''} onClick={()=>toggleSaved(p)}>{savedIds.includes(p.id)?<BookmarkCheck size={17}/>:<Bookmark size={17}/>} {savedIds.includes(p.id)?'Saved':'Save'}</button><button onClick={()=>navigator.clipboard?.writeText(location.origin+'/#post-'+p.id).then(()=>onNotice('Post link copied.')).catch(()=>onNotice('Could not copy link.'))}><Share2 size={17}/> Share</button></div>
     {expanded[p.id]&&<div className="comment-box">{(comments[p.id]||[]).map(c=><p key={c.id}><b>{c.user_id===user?.id?'You':c.author?.display_name||'FAVEHUB member'}</b> {c.content}</p>)}<div><input value={commentDraft[p.id]||''} onChange={e=>setCommentDraft(old=>({...old,[p.id]:e.target.value}))} placeholder="Write a comment..." maxLength={2000}/><button onClick={()=>sendComment(p)}><Send size={16}/></button></div></div>}
    </article>)}</div>
    {filtered.length===0&&<div className="social-panel empty-social"><h3>{view==='Reels'?'No reels yet':'Nothing to show yet'}</h3><p>{view==='Reels'?'Share a video post to start the Reels feed.':'Try another search or be the first to share something.'}</p></div>}
