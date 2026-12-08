@@ -24,6 +24,10 @@ export default function SocialHub({user,mode='Home',onNotice=()=>{},search=''}){
  const [busy,setBusy]=useState(false);
  const [query,setQuery]=useState('');
  const [notifications,setNotifications]=useState([]);
+ const [communityUpdates,setCommunityUpdates]=useState([]);
+ const [announcementTitle,setAnnouncementTitle]=useState('');
+ const [announcementBody,setAnnouncementBody]=useState('');
+ const [announcementBusy,setAnnouncementBusy]=useState(false);
  const [showNotifications,setShowNotifications]=useState(false);
  const [stories,setStories]=useState([]);
  const [storyDraft,setStoryDraft]=useState('');
@@ -68,13 +72,40 @@ export default function SocialHub({user,mode='Home',onNotice=()=>{},search=''}){
  async function loadNotifications(){
   if(!sb||!user)return;
   const {data,error}=await sb.from('favehub_notifications').select('id,actor_id,kind,post_id,created_at,is_read').eq('user_id',user.id).order('created_at',{ascending:false}).limit(30);
-  if(error){onNotice('Notifications need the FAVEHUB social upgrade SQL to be installed.');return}
+  if(error){onNotice('Could not load your personal notifications: '+error.message);return}
   const ids=[...new Set((data||[]).map(n=>n.actor_id))];
   const {data:people}=ids.length?await sb.from('favehub_profiles').select('id,display_name,username,avatar_url').in('id',ids):{data:[]};
   const pm=Object.fromEntries((people||[]).map(p=>[p.id,p]));
   setNotifications((data||[]).map(n=>({...n,actor:pm[n.actor_id]||{display_name:'A member'}})));
  }
- useEffect(()=>{load();loadNotifications();if(!user||!sb)return;const channel=sb.channel('favehub-notifications-'+user.id).on('postgres_changes',{event:'INSERT',schema:'public',table:'favehub_notifications',filter:'user_id=eq.'+user.id},()=>loadNotifications()).subscribe();return()=>{sb.removeChannel(channel)}},[user?.id]);
+ async function loadCommunityUpdates(){
+  if(!sb||!user)return;
+  const {data,error}=await sb.from('favehub_community_updates').select('id,kind,actor_id,post_id,title,body,created_at').order('created_at',{ascending:false}).limit(50);
+  if(error){onNotice('Community notifications are not ready yet: '+error.message);return}
+  const ids=[...new Set((data||[]).map(n=>n.actor_id).filter(Boolean))];
+  const {data:people}=ids.length?await sb.from('favehub_profiles').select('id,display_name,username,avatar_url').in('id',ids):{data:[]};
+  const pm=Object.fromEntries((people||[]).map(p=>[p.id,p]));
+  setCommunityUpdates((data||[]).map(n=>({...n,actor:pm[n.actor_id]||{display_name:n.kind==='announcement'?'FAVEHUB Admin':'A member'}})));
+ }
+ async function publishAnnouncement(e){
+  e.preventDefault();
+  const title=announcementTitle.trim(),body=announcementBody.trim();
+  if(!title||!body){onNotice('Enter an announcement title and message.');return}
+  if(!user||!isModerator){onNotice('Only authorized FAVEHUB moderators can publish announcements.');return}
+  setAnnouncementBusy(true);
+  const {error}=await sb.from('favehub_community_updates').insert({kind:'announcement',actor_id:user.id,title,body});
+  setAnnouncementBusy(false);
+  if(error){onNotice('Announcement was not published: '+error.message);return}
+  setAnnouncementTitle('');setAnnouncementBody('');
+  await loadCommunityUpdates();onNotice('Your announcement is now visible to all FAVEHUB members.');
+ }
+ useEffect(()=>{
+  load();loadNotifications();loadCommunityUpdates();
+  if(!user||!sb)return;
+  const personal=sb.channel('favehub-notifications-'+user.id).on('postgres_changes',{event:'INSERT',schema:'public',table:'favehub_notifications',filter:'user_id=eq.'+user.id},()=>loadNotifications()).subscribe();
+  const community=sb.channel('favehub-community-updates').on('postgres_changes',{event:'INSERT',schema:'public',table:'favehub_community_updates'},()=>loadCommunityUpdates()).subscribe();
+  return()=>{sb.removeChannel(personal);sb.removeChannel(community)}
+ },[user?.id]);
  useEffect(()=>{setView(mode==='Explore'?'Explore':'Home')},[mode]);
  useEffect(()=>{if(view==='Find Friends'){setFriendPage(0);setFriendHasMore(true);loadFriends(true)}},[view,user?.id]);
  useEffect(()=>{let active=true;if(!user||!sb){setIsModerator(false);return}sb.from('favehub_moderators').select('user_id').eq('user_id',user.id).maybeSingle().then(({data})=>{if(active)setIsModerator(!!data)});return()=>{active=false}},[user?.id]);
@@ -172,7 +203,11 @@ export default function SocialHub({user,mode='Home',onNotice=()=>{},search=''}){
  return <section className="socialhub">
   <div className="social-tabs">{['Home',...(isModerator?['Moderation']:[]),'Following','Explore','Find Friends','Reels','Stories'].map(v=><button key={v} className={view===v?'selected':''} onClick={()=>setView(v)}>{v}</button>)}<button className="notification-toggle" onClick={async()=>{const open=!showNotifications;setShowNotifications(open);if(open){await loadNotifications();await markRead()}}}><Bell size={16}/> Notifications {notifications.some(n=>!n.is_read)&&<i>{notifications.filter(n=>!n.is_read).length}</i>}</button></div>
   {view==='Find Friends'&&<div className="social-panel find-friends-panel"><h3>Find Friends</h3><p>Discover people who have joined FAVEHUB, even if they have not posted yet.</p><form className="find-friends-search" onSubmit={e=>{e.preventDefault();setFriendPage(0);setFriendHasMore(true);loadFriends(true)}}><input value={friendQuery} onChange={e=>setFriendQuery(e.target.value)} placeholder="Search by name or username"/><button className="primary" disabled={friendBusy}>{friendBusy?'Searching…':'Search'}</button></form><div className="find-friends-list">{friendRows.map(p=><div className="member-row" key={p.id}><span className="mini-avatar">{p.avatar_url?<img src={p.avatar_url} alt=""/>:initials(p.display_name||p.username)}</span><div><b>{p.display_name||'FAVEHUB member'}</b><small>@{p.username||'member'}</small></div><button onClick={()=>follow(p.id)}>{following.includes(p.id)?<><UserCheck size={15}/> Following</>:<><UserPlus size={15}/> Follow</>}</button></div>)}</div>{!friendRows.length&&!friendBusy&&<p className="empty-social">No members found. Try another name or username.</p>}{friendHasMore&&<button className="primary find-more" disabled={friendBusy} onClick={()=>loadFriends(false)}>{friendBusy?'Loading…':'Load more members'}</button>}</div>}
-  {showNotifications&&<div className="social-panel"><div className="panel-title"><b>Notifications</b><button onClick={()=>setShowNotifications(false)}><X size={16}/></button></div>{notifications.length?notifications.map(n=><p key={n.id}><b>{n.actor.display_name}</b> {n.kind==='follow'?'started following you':n.kind==='like'?'liked your post':'commented on your post'} <small>· {stamp(n.created_at)}</small></p>):<p>No notifications yet.</p>}</div>}
+  {showNotifications&&<div className="social-panel community-notifications"><div className="panel-title"><div><b>Notifications</b><small>Community activity and updates for everyone</small></div><button onClick={()=>setShowNotifications(false)}><X size={16}/></button></div>
+   {isModerator&&<form className="announcement-composer" onSubmit={publishAnnouncement}><b>Publish an announcement</b><input value={announcementTitle} onChange={e=>setAnnouncementTitle(e.target.value)} maxLength={160} placeholder="Announcement title" required/><textarea value={announcementBody} onChange={e=>setAnnouncementBody(e.target.value)} maxLength={2000} placeholder="Write an important update for all members..." required/><button className="primary" disabled={announcementBusy}>{announcementBusy?'Publishing…':'Send to everyone'}</button></form>}
+   <h4>Community updates</h4>{communityUpdates.length?communityUpdates.map(n=><article className={'community-update update-'+n.kind} key={'community-'+n.id}><div className="update-icon">{n.kind==='announcement'?'📢':n.kind==='post'?'✍️':n.kind==='story'?'◉':n.kind==='like'?'♥':n.kind==='comment'?'💬':'＋'}</div><div><b>{n.kind==='announcement'?'FAVEHUB announcement':n.actor.display_name}</b><p>{n.title}</p>{n.body&&<small>{n.body}</small>}<time>{stamp(n.created_at)}</time></div></article>):<p>No community updates yet.</p>}
+   <h4>Your personal notifications</h4>{notifications.length?notifications.map(n=><p className="personal-notification" key={'personal-'+n.id}><b>{n.actor.display_name}</b> {n.kind==='follow'?'started following you':n.kind==='like'?'liked your post':'commented on your post'} <small>· {stamp(n.created_at)}</small></p>):<p>No personal notifications yet.</p>}
+  </div>}
   <div className="social-search"><Search size={17}/><input placeholder="Search posts and members" value={query} onChange={e=>setQuery(e.target.value)}/><button onClick={()=>setShowPeople(!showPeople)}><Users size={16}/> People</button></div>
   {view==='Moderation'&&isModerator&&<div className="social-panel"><h3>Community moderation</h3><p>Review member-submitted reports and update their status.</p>{reports.length?reports.map(r=><article className="moderation-report" key={r.id}><b>Reported post</b><p>{r.post?.content||'Post media or text is no longer available.'}</p><small>Reason: {r.reason} · {stamp(r.created_at)}</small><div className="moderation-actions"><select value={r.status} onChange={e=>setReportStatus(r.id,e.target.value)}><option value="open">Open</option><option value="reviewing">Reviewing</option><option value="resolved">Resolved</option><option value="dismissed">Dismissed</option></select></div></article>):<p>No reports are waiting for review.</p>}</div>}
   {view==='Stories'&&<div className="social-panel"><h3>Share a 24-hour story</h3><textarea value={storyDraft} maxLength={1500} onChange={e=>setStoryDraft(e.target.value)} placeholder="Share a quick moment..."/><label className="upload-label"><Image size={16}/> Add media<input type="file" accept="image/*,video/*" onChange={e=>setStoryFile(e.target.files?.[0]||null)}/></label>{storyFile&&<small>{storyFile.name}</small>}<button className="primary" onClick={publishStory}>Publish story</button><div className="story-grid">{stories.map(s=><article key={s.id} role="button" tabIndex={0} onClick={()=>setActiveStory(s)} onKeyDown={e=>e.key==='Enter'&&setActiveStory(s)}><b>{profiles.find(p=>p.id===s.user_id)?.display_name||'FAVEHUB member'}</b>{s.media_url&&(s.media_url.match(/\.(mp4|webm|mov)(\?|$)/i)?<video src={s.media_url} muted playsInline/>:<img src={s.media_url} alt="Story"/>)}<p>{s.content}</p><small>Expires {stamp(s.expires_at)}</small></article>)}</div></div>}
