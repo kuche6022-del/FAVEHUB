@@ -268,3 +268,7 @@ button,input,textarea,select{max-width:100%}
 .chat-message-meta{display:flex;align-items:center;justify-content:flex-end;gap:6px}
 .message-ticks{font-size:13px;font-weight:900;letter-spacing:-3px;padding-right:3px;color:var(--muted)}
 .message-ticks.is-read{color:#2589ed}
+
+
+/* Music attached to FAVEHUB posts */
+.music-upload-label>span{font-size:18px;font-weight:800;color:var(--purple)}.selected-music{display:block;max-width:100%;overflow-wrap:anywhere;color:var(--purple);font-size:11px}.post-music-player{display:flex;flex-direction:column;gap:9px;padding:12px;margin:12px 0;border:1px solid var(--line);border-radius:12px;background:var(--bg)}.post-music-label{display:flex;align-items:center;gap:10px}.post-music-label>span{width:34px;height:34px;display:grid;place-items:center;border-radius:10px;background:var(--soft);color:var(--purple);font-size:19px}.post-music-label>div{display:flex;flex-direction:column;gap:3px;min-width:0}.post-music-label b,.post-music-player>b{font-size:12px;overflow-wrap:anywhere}.post-music-label small{font-size:10px;color:var(--muted)}.post-music-player audio{width:100%;height:38px;max-width:100%}
