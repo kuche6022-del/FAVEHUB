@@ -50,6 +50,8 @@ revoke all on function public.favehub_add_community_owner() from public,anon,aut
 drop trigger if exists favehub_community_owner_membership on public.favehub_communities;
 create trigger favehub_community_owner_membership after insert on public.favehub_communities
 for each row execute function public.favehub_add_community_owner();
+insert into public.favehub_community_members(community_id,user_id,role)
+select id,owner_id,'owner' from public.favehub_communities on conflict do nothing;
 
 create table if not exists public.favehub_community_updates (
   id uuid primary key default gen_random_uuid(),
@@ -165,7 +167,7 @@ create index if not exists favehub_messages_read_idx on public.favehub_messages(
 
 -- Dedicated private buckets for direct-chat media and voice notes; public feed media stays in favehub-media.
 insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types) values
-('favehub-media','favehub-media',true,104857600,array['image/jpeg','image/png','image/webp','image/gif','video/mp4','video/webm','video/quicktime','video/x-quicktime','audio/mpeg','audio/mp4','audio/aac','audio/wav','audio/ogg','audio/webm'])
+('favehub-media','favehub-media',true,104857600,array['image/jpeg','image/png','image/webp','image/gif','video/mp4','video/webm','video/quicktime','video/x-quicktime','audio/mpeg','audio/mp4','audio/aac','audio/x-m4a','audio/wav','audio/ogg','audio/webm'])
 on conflict(id) do update set public=true,file_size_limit=excluded.file_size_limit,allowed_mime_types=excluded.allowed_mime_types;
 insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types) values
 ('favehub-chat-media','favehub-chat-media',false,104857600,array['image/jpeg','image/png','image/webp','image/gif','video/mp4','video/webm','video/quicktime','video/x-quicktime'])
