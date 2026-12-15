@@ -25,7 +25,7 @@ npm run dev
 Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in `.env`. Only the public anon/publishable key belongs in the frontend.
 
 ## Supabase setup
-Follow [supabase/FAVEHUB_SETUP.md](supabase/FAVEHUB_SETUP.md) and run the four FAVEHUB-specific SQL scripts in the documented order. **Do not run `supabase/schema.sql` on the shared Soteria Survey Supabase project.** The FAVEHUB-specific scripts are additive and keep all objects namespaced.
+Follow [supabase/FAVEHUB_SETUP.md](supabase/FAVEHUB_SETUP.md) and run the six FAVEHUB-specific SQL scripts in the documented order. **Do not run `supabase/schema.sql` on the shared Soteria Survey Supabase project.** The FAVEHUB-specific scripts are additive and keep all objects namespaced.
 
 ## Build and deploy
 ```sh
