@@ -19,12 +19,12 @@ create policy "Call participants can view their invitations" on public.favehub_c
 drop policy if exists "Users can invite another member" on public.favehub_call_invites;
 create policy "Users can invite another member" on public.favehub_call_invites for insert to authenticated with check ((select auth.uid())=caller_id and (select auth.uid())<>recipient_id and status='ringing');
 drop policy if exists "Recipients can answer and participants can end calls" on public.favehub_call_invites;
-create policy "Recipients can answer and participants can end calls" on public.favehub_call_invites for update to authenticated using ((select auth.uid())=recipient_id or (select auth.uid())=caller_id) with check (((select auth.uid())=recipient_id and status in ('accepted','declined')) or ((select auth.uid())=caller_id and status in ('ringing','ended','missed')));
+create policy "Recipients can answer and participants can end calls" on public.favehub_call_invites for update to authenticated using ((select auth.uid())=recipient_id or (select auth.uid())=caller_id) with check (((select auth.uid())=recipient_id and status in ('accepted','declined','ended')) or ((select auth.uid())=caller_id and status in ('ringing','ended','missed')));
 create or replace function public.favehub_guard_call_invite_update() returns trigger language plpgsql set search_path='' as $$
 begin
  if new.id is distinct from old.id or new.caller_id is distinct from old.caller_id or new.recipient_id is distinct from old.recipient_id or new.room_name is distinct from old.room_name or new.call_type is distinct from old.call_type or new.created_at is distinct from old.created_at then raise exception 'Call invitation participants and room details cannot be changed'; end if;
  if auth.uid()=old.recipient_id then
-  if old.status<>'ringing' or new.status not in ('accepted','declined') then raise exception 'Recipients can only accept or decline ringing calls'; end if;
+  if (old.status='ringing' and new.status not in ('accepted','declined')) or (old.status='accepted' and new.status<>'ended') or old.status not in ('ringing','accepted') then raise exception 'Recipients can answer, decline, or end an accepted call'; end if;
  elsif auth.uid()=old.caller_id then
   if new.status not in ('ringing','ended','missed') then raise exception 'Callers can only end their own calls'; end if;
  else raise exception 'Only call participants can update an invitation';
