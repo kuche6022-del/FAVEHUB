@@ -8,9 +8,10 @@ In Supabase SQL Editor, run these scripts in order:
 2. `supabase/favehub-profile-setup.sql`
 3. `supabase/favehub-social-upgrade.sql`
 4. `supabase/favehub-security-hardening.sql`
-5. `supabase/favehub-feature-completion.sql`
+5. `supabase/favehub-community-messaging.sql`
+6. `supabase/favehub-feature-completion.sql`
 
-The third script adds media posts, follows, stories (24-hour expiry), notifications, reports, blocks and live-room ownership. The fourth hardens notification/report update permissions and adds moderator-only report review. The fifth adds marketplace, verification review, referral tracking, and missing foreign-key indexes. It does not alter Soteria tables or Auth users. Storage policies limit uploads/deletes to each signed-in user's own folder. Public media URLs mean media is viewable by anyone with access to the public feed; do not upload private material.
+The third script adds media posts, follows, stories (24-hour expiry), notifications, reports, blocks and live-room ownership. The fourth hardens notification/report update permissions and adds moderator-only report review. The fifth adds communities, shared activity notifications, saved posts, private chat/voice storage, and read receipts. The sixth adds marketplace, verification review, referral tracking, and missing foreign-key indexes. It does not alter Soteria tables or Auth users. Storage policies limit uploads/deletes to each signed-in user's own folder. Public media URLs mean media is viewable by anyone with access to the public feed; do not upload private material.
 
 ## Render
 Repository: `kuche6022-del/FAVEHUB`, branch: `main`, Static Site.
