@@ -153,7 +153,7 @@ create policy "FAVEHUB reports authorized read" on public.favehub_post_reports
 
 
 -- Evaluate auth.uid() once per statement in FAVEHUB RLS policies.
-do $
+do $f$
 declare p record; using_expr text; check_expr text; stmt text;
 begin
   for p in
