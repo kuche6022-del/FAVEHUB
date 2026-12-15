@@ -296,3 +296,6 @@ button,input,textarea,select{max-width:100%}
 .direct-call-head{display:flex;justify-content:space-between;align-items:center;text-align:left}.direct-call-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-top:16px}
 .direct-call-tile{position:relative;min-height:180px;background:#111;border-radius:12px;overflow:hidden;display:grid;place-items:center}.direct-call-tile video{width:100%;height:100%;min-height:180px;object-fit:cover}.direct-call-tile audio{display:none}.direct-call-tile span{position:absolute;left:9px;bottom:9px;padding:5px 8px;border-radius:7px;background:#0009;color:white;font-size:11px}
 @media(max-width:620px){.member-actions{width:100%;margin-left:42px}.member-actions button{font-size:10px;padding:6px 8px}.reels-feed{height:calc(100dvh - 190px);min-height:430px}.reels-feed .reel-video{max-height:none}.direct-call-card{padding:16px}.direct-call-grid{grid-template-columns:1fr}}
+
+/* Unread message and missed-call navigation labels */
+.nav-alert{margin-left:auto;padding:3px 7px;border-radius:999px;background:#6d4be8;color:#fff;font-size:10px;font-weight:800;line-height:1.3;white-space:nowrap}.nav-alert.missed{background:#dc4564}
