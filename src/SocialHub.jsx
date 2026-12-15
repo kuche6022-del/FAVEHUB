@@ -1,5 +1,5 @@
 import React,{useEffect,useMemo,useState} from 'react';
-import {Image,Video,Heart,MessageCircle,Share2,Send,Users,Bell,Plus,Trash2,Flag,UserPlus,UserCheck,Play,Clock,Search,X,Ban,Bookmark,BookmarkCheck} from 'lucide-react';
+import {Image,Video,Heart,MessageCircle,Share2,Send,Users,Bell,Plus,Trash2,Flag,UserPlus,UserCheck,Phone,Play,Clock,Search,X,Ban,Bookmark,BookmarkCheck} from 'lucide-react';
 
 const client=()=>window.__favehubSupabase;
 const initials=(s='F')=>s.trim().slice(0,1).toUpperCase()||'F';
