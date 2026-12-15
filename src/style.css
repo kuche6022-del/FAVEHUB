@@ -274,3 +274,25 @@ button,input,textarea,select{max-width:100%}
 .music-upload-label>span{font-size:18px;font-weight:800;color:var(--purple)}.selected-music{display:block;max-width:100%;overflow-wrap:anywhere;color:var(--purple);font-size:11px}.post-music-player{display:flex;flex-direction:column;gap:9px;padding:12px;margin:12px 0;border:1px solid var(--line);border-radius:12px;background:var(--bg)}.post-music-label{display:flex;align-items:center;gap:10px}.post-music-label>span{width:34px;height:34px;display:grid;place-items:center;border-radius:10px;background:var(--soft);color:var(--purple);font-size:19px}.post-music-label>div{display:flex;flex-direction:column;gap:3px;min-width:0}.post-music-label b,.post-music-player>b{font-size:12px;overflow-wrap:anywhere}.post-music-label small{font-size:10px;color:var(--muted)}.post-music-player audio{width:100%;height:38px;max-width:100%}
 
 .composer-music-hint{display:block;flex-basis:100%;font-size:11px;color:var(--muted);margin-top:4px}.post-media-with-soundtrack{display:flex;flex-direction:column;gap:8px}.post-media-with-soundtrack>.post-media,.post-media-with-soundtrack>.public-profile-post-media{width:100%;display:block}
+
+
+/* Direct member actions, vertical Reels and private account-to-account calls */
+.member-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-left:auto}
+.member-actions button{display:inline-flex;align-items:center;gap:5px;padding:7px 9px;border:1px solid var(--line);border-radius:9px;background:var(--bg);color:var(--text);font-size:11px;white-space:nowrap}
+.member-row{gap:10px}
+.reels-feed{height:min(78vh,820px);min-height:520px;overflow-y:auto;overscroll-behavior-y:contain;scroll-snap-type:y mandatory;display:grid;grid-template-columns:1fr;grid-auto-rows:100%;gap:14px;padding:4px 3px}
+.reels-feed .reel-card{min-height:100%;height:100%;scroll-snap-align:start;scroll-snap-stop:always;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#080711;border-radius:17px;overflow:hidden;color:#fff;padding:10px}
+.reels-feed .reel-video{display:block;width:100%;height:calc(100% - 56px);max-height:690px;object-fit:contain;background:#080711}
+.reels-feed .reel-card p{width:min(100%,680px);margin:8px auto 4px;color:#fff;font-size:13px}
+.reels-feed .reel-card button{align-self:flex-end;display:inline-flex;align-items:center;gap:6px;border:1px solid #ffffff55;background:#171526;color:#fff;border-radius:9px;padding:7px 11px}
+.direct-call-backdrop{position:fixed;inset:0;z-index:1000;background:#070611d9;display:grid;place-items:center;padding:16px}
+.direct-call-card{width:min(520px,100%);max-height:92vh;overflow:auto;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:22px;padding:24px;box-shadow:0 24px 80px #0008;text-align:center}
+.direct-call-avatar{width:86px;height:86px;margin:6px auto 16px;border-radius:50%;overflow:hidden;background:var(--soft);display:grid;place-items:center;font-size:30px;font-weight:800}
+.direct-call-avatar img{width:100%;height:100%;object-fit:cover}
+.direct-call-card h2{margin:8px 0;font-size:22px}.direct-call-card p{color:var(--muted);font-size:13px}
+.direct-call-actions{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:20px}
+.direct-call-actions button{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:11px;padding:11px 15px;background:var(--bg);color:var(--text);font-weight:700}
+.direct-call-actions .accept{background:#168b55;border-color:#168b55;color:#fff}.direct-call-actions .decline{background:#b83250;border-color:#b83250;color:#fff}
+.direct-call-head{display:flex;justify-content:space-between;align-items:center;text-align:left}.direct-call-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-top:16px}
+.direct-call-tile{position:relative;min-height:180px;background:#111;border-radius:12px;overflow:hidden;display:grid;place-items:center}.direct-call-tile video{width:100%;height:100%;min-height:180px;object-fit:cover}.direct-call-tile audio{display:none}.direct-call-tile span{position:absolute;left:9px;bottom:9px;padding:5px 8px;border-radius:7px;background:#0009;color:white;font-size:11px}
+@media(max-width:620px){.member-actions{width:100%;margin-left:42px}.member-actions button{font-size:10px;padding:6px 8px}.reels-feed{height:calc(100dvh - 190px);min-height:430px}.reels-feed .reel-video{max-height:none}.direct-call-card{padding:16px}.direct-call-grid{grid-template-columns:1fr}}
