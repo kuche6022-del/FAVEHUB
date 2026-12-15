@@ -21,6 +21,7 @@ alter table public.favehub_communities enable row level security;
 alter table public.favehub_community_members enable row level security;
 drop policy if exists "Authenticated users can view communities" on public.favehub_communities;
 create policy "Authenticated users can view communities" on public.favehub_communities for select to authenticated using (true);
+drop policy if exists "Users can create their own communities" on public.favehub_communities;
 drop policy if exists "Owners can create their communities" on public.favehub_communities;
 create policy "Owners can create their communities" on public.favehub_communities for insert to authenticated with check (owner_id=(select auth.uid()));
 drop policy if exists "Owners can update their communities" on public.favehub_communities;
