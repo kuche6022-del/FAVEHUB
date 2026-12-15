@@ -296,3 +296,9 @@ button,input,textarea,select{max-width:100%}
 .direct-call-head{display:flex;justify-content:space-between;align-items:center;text-align:left}.direct-call-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-top:16px}
 .direct-call-tile{position:relative;min-height:180px;background:#111;border-radius:12px;overflow:hidden;display:grid;place-items:center}.direct-call-tile video{width:100%;height:100%;min-height:180px;object-fit:cover}.direct-call-tile audio{display:none}.direct-call-tile span{position:absolute;left:9px;bottom:9px;padding:5px 8px;border-radius:7px;background:#0009;color:white;font-size:11px}
 @media(max-width:620px){.member-actions{width:100%;margin-left:42px}.member-actions button{font-size:10px;padding:6px 8px}.reels-feed{height:calc(100dvh - 190px);min-height:430px}.reels-feed .reel-video{max-height:none}.direct-call-card{padding:16px}.direct-call-grid{grid-template-columns:1fr}}
+
+
+/* Make fallback initial letters clear and readable in member profiles */
+.find-friends-list .mini-avatar{width:50px;height:50px;min-width:50px;font-size:20px;font-weight:900;line-height:1;color:#fff;text-align:center;letter-spacing:.2px;background:linear-gradient(135deg,#8b6bff 0%,#5633ce 100%);box-shadow:0 2px 8px #6845d833}
+.find-friends-list .mini-avatar img{display:block}
+.public-profile-avatar:not(:has(img)){display:grid;place-items:center;color:#fff;font-size:42px;font-weight:900;line-height:1;text-align:center;background:linear-gradient(135deg,#8b6bff 0%,#5633ce 100%)}
