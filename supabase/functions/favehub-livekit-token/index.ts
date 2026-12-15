@@ -30,10 +30,22 @@ Deno.serve(async (req) => {
   const { data: { user }, error: userError } = await supabase.auth.getUser();
   if (userError || !user) return json({ error: "Your session is invalid. Please sign in again." }, 401);
 
-  let body: { roomName?: string; role?: string };
+  let body: { roomName?: string; role?: string; callId?: string };
   try { body = await req.json(); } catch { return json({ error: "Invalid request body." }, 400); }
-  const roomName = (body.roomName || "").trim().toLowerCase();
+  let roomName = (body.roomName || "").trim().toLowerCase();
   const role = body.role || "caller";
+  if (body.callId) {
+    if (role !== "caller") return json({ error: "Direct calls use the caller role." }, 400);
+    const { data: invite, error: inviteError } = await supabase
+      .from("favehub_call_invites")
+      .select("id,caller_id,recipient_id,room_name,status")
+      .eq("id", body.callId)
+      .or("caller_id.eq." + user.id + ",recipient_id.eq." + user.id)
+      .maybeSingle();
+    if (inviteError || !invite) return json({ error: "Call invitation not found or you are not a participant." }, 404);
+    if (invite.status !== "accepted") return json({ error: "The call must be accepted before connecting." }, 403);
+    roomName = invite.room_name;
+  }
   if (!/^[a-z0-9-]{3,60}$/.test(roomName)) return json({ error: "Invalid room name." }, 400);
   if (!["caller", "host", "viewer"].includes(role)) return json({ error: "Invalid room role." }, 400);
 
