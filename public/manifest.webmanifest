@@ -1,6 +1,6 @@
 {
-  "name": "FAVEHUB",
-  "short_name": "FAVEHUB",
+  "name": "9JA TREND",
+  "short_name": "9JA TREND",
   "id": "/",
   "start_url": "/",
   "scope": "/",
@@ -8,7 +8,7 @@
   "orientation": "portrait-primary",
   "background_color": "#f7f6fc",
   "theme_color": "#7654e8",
-  "description": "One app, endless connections.",
+  "description": "Connect, share and discover what's trending.",
   "icons": [
     {
       "src": "/icons/favehub.svg",
